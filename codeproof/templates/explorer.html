@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block title %}Explorer · CodeProof{% endblock %}
+{% block content %}
+<h1>On-chain explorer</h1>
+<p class="muted">Every project registered with CodeProof, read live from the smart contract's public event log. Nothing here comes from our database.</p>
+
+{% if chain_error %}
+  <p class="notice error">{{ chain_error }}</p>
+{% else %}
+<section class="stats reveal">
+  <div class="stat-tile tilt"><strong data-count="{{ rows | length }}" data-suffix="">{{ rows | length }}</strong><span>projects registered</span></div>
+  <div class="stat-tile tilt"><strong data-count="{{ owners | length }}" data-suffix="">{{ owners | length }}</strong><span>owner wallets</span></div>
+  <div class="stat-tile tilt"><strong>{{ rows[0].block_number if rows else 0 }}</strong><span>latest registration block</span></div>
+</section>
+
+<section class="card reveal">
+  {% if rows %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Project</th><th>Owner</th><th>Registered</th><th>Block</th><th></th></tr></thead>
+      <tbody>
+      {% for row in rows %}
+        <tr>
+          <td><b>{{ row.project_name }}</b>{% if row.owner != row.registrant %} <span class="tag">Transferred</span>{% endif %}</td>
+          <td><code title="{{ row.owner }}">{{ row.owner | short }}</code></td>
+          <td>{{ row.timestamp | utc }}</td>
+          <td><span title="{{ row.tx_hash }}">{{ row.block_number }}</span></td>
+          <td><a href="{{ url_for('web.certificate', digest=row.digest) }}">Certificate</a></td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <p class="muted">No projects are registered on this chain yet.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endblock %}

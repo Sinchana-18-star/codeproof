@@ -1,0 +1,12 @@
+# Database, secret key, deployment details and local chain data
+instance/
+
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Large presentation files
+*.pptx
+*.mp4

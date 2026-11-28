@@ -1,0 +1,29 @@
+# Render Blueprint: New > Blueprint in the Render dashboard, then pick this repository.
+# Fill in the two values marked sync: false when Render asks. See DEPLOY.md.
+services:
+  - type: web
+    name: codeproof
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    # Long timeout: confirming a Sepolia transaction can take up to a minute.
+    startCommand: gunicorn "codeproof:create_app()" --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.14.6
+      - key: CODEPROOF_RPC_URL          # Your Alchemy or Infura Sepolia URL (contains a key)
+        sync: false
+      - key: CODEPROOF_PUBLIC_URL       # https://<your-service>.onrender.com, for QR codes
+        sync: false
+      - key: CODEPROOF_SECRET_KEY
+        generateValue: true
+      - key: CODEPROOF_DEPLOYMENT
+        value: deployments/sepolia.json
+      - key: CODEPROOF_CHAIN_NAME
+        value: Sepolia
+      - key: CODEPROOF_PUBLIC_RPC_URL   # Only used if a visitor's MetaMask lacks Sepolia
+        value: https://ethereum-sepolia-rpc.publicnode.com
+      - key: CODEPROOF_BEHIND_PROXY
+        value: "1"
+      - key: CODEPROOF_AI               # The AI model is too big for free hosting
+        value: "off"

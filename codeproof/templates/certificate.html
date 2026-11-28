@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}Certificate · CodeProof{% endblock %}
+{% block body_class %}plain{% endblock %}
+{% block content %}
+{% if chain_error %}
+  <p class="notice error">{{ chain_error }}</p>
+{% else %}
+<article class="certificate">
+  <header>
+    <p class="eyebrow">CodeProof · Blockchain registration record</p>
+    <h1>{{ record.project_name }}</h1>
+  </header>
+  <div class="certificate-body">
+    <dl class="facts">
+      <div class="wide"><dt>Registered (time of commitment)</dt><dd>{{ record.timestamp | utc }}</dd></div>
+      <div class="wide"><dt>Current owner wallet</dt><dd><code>{{ record.owner }}</code></dd></div>
+      <div class="wide"><dt>Original registrant</dt><dd><code>{{ record.registrant }}</code></dd></div>
+      <div class="wide"><dt>Project digest (Merkle root)</dt><dd><code>{{ digest }}</code></dd></div>
+      {% if transaction %}
+      <div class="wide"><dt>Registration transaction</dt><dd><code>{{ transaction.tx_hash }}</code></dd></div>
+      <div><dt>Block</dt><dd>{{ transaction.block_number }}</dd></div>
+      <div><dt>Chain ID</dt><dd>{{ transaction.chain_id }}</dd></div>
+      {% endif %}
+    </dl>
+    <figure class="qr">
+      {{ qr }}
+      <figcaption>Scan to verify on chain</figcaption>
+    </figure>
+  </div>
+  <p class="muted">These details were read from the CodeProof smart contract when this page loaded. They show which wallet registered this exact code and when. They don't by themselves prove authorship or legal ownership.</p>
+  <p class="muted small"><code>{{ verify_url }}</code></p>
+</article>
+<p class="no-print"><button class="button" data-print>Print or save as PDF</button></p>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='print.js') }}"></script>{% endblock %}

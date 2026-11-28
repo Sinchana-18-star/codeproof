@@ -1,0 +1,136 @@
+{% extends "base.html" %}
+{% set kinds = {
+  "exact": "Identical",
+  "renamed": "Renamed copy",
+  "modified": "Partly edited",
+  "ai": "AI: very similar",
+} %}
+{% set checks = {
+  "verified": ("good", "Digest verified on chain"),
+  "mismatch": ("bad", "On-chain owner differs from our record"),
+  "missing": ("bad", "Not found on chain"),
+  "offline": ("", "Blockchain offline, not checked"),
+} %}
+{% block title %}{{ project.name }} · CodeProof{% endblock %}
+{% block content %}
+<p class="print-only">CodeProof similarity report · checked {{ project.created_at }} UTC</p>
+<div class="report-head">
+<h1>{{ project.name }}</h1>
+<button class="button ghost no-print" data-print>Download report (PDF)</button>
+</div>
+
+<section class="result tilt reveal {{ 'high' if report.highest >= warning_level }}" data-tilt="6">
+  <strong data-count="{{ (report.highest * 100) | round | int }}">{{ report.highest | percent }}</strong>
+  <div>
+    <p>of your code matches {% if report.matches %}{{ report.matches[0].name }}{% else %}registered projects{% endif %}</p>
+    {% if report.highest >= warning_level %}
+      <p class="verdict warn"><b>Possible reuse.</b> Review the matches below.</p>
+    {% elif not report.matches %}
+      <p class="verdict good">No similar registered code was found.</p>
+    {% endif %}
+  </div>
+</section>
+
+{% for match in report.matches %}
+<section class="card tilt reveal" data-tilt="3">
+  <div class="match-head">
+    <h2>{{ match.name }}{% if match.is_own %} <span class="tag">Your project</span>{% endif %}</h2>
+    <span class="tag {{ checks[match.digest_check][0] }}">{{ checks[match.digest_check][1] }}</span>
+  </div>
+  <p class="muted">Registered {{ match.registered_at | utc }} by <code title="{{ match.wallet }}">{{ match.wallet | short }}</code> · {{ match.containment | percent }} of your code · {{ match.score | percent }} Jaccard</p>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Your function</th><th>Matches</th><th>Type</th><th>Score</th></tr></thead>
+      <tbody>
+      {% for item in match.matches %}
+        <tr>
+          <td><code title="{{ item.submitted.path }}:{{ item.submitted.line }}">{{ item.submitted.name }}</code></td>
+          <td><code title="{{ item.registered.path }}:{{ item.registered.line }}">{{ item.registered.name }}</code></td>
+          <td>{{ kinds[item.kind] }}</td>
+          <td>{{ item.score | percent }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endfor %}
+
+<section class="card tilt reveal" id="registration" data-tilt="3">
+  {% if project.tx_hash %}
+    <div class="match-head">
+      <h2>Registered</h2>
+      {% if own_check == "verified" %}<span class="tag good">Digest verified on chain</span>
+      {% elif own_check == "offline" %}<span class="tag">Blockchain offline, not checked</span>
+      {% else %}<span class="tag bad">Doesn't match the chain</span>{% endif %}
+    </div>
+    <p>Owned by <code title="{{ project.wallet }}">{{ project.wallet | short }}</code> since {{ project.registered_at | utc }}</p>
+    <p class="row">
+      <a class="button ghost" href="{{ url_for('web.certificate', digest=project.digest) }}">Ownership certificate</a>
+      <a class="button ghost" href="{{ url_for('web.verify', digest=project.digest) }}">Public verification link</a>
+    </p>
+    <details>
+      <summary>Prove a single file</summary>
+      <p class="muted">Share one file and its proof. Anyone can check it belongs to this registered project on the Verify page, without seeing your other files.</p>
+      {% if files %}
+      <ul class="proofs">
+        {% for file in files %}<li><code>{{ file.path }}</code> <a href="{{ url_for('web.download_file_proof', project_id=project.id, path=file.path) }}">Download proof</a></li>{% endfor %}
+      </ul>
+      {% else %}
+      <p class="notice">Check this same code again to create file proofs.</p>
+      {% endif %}
+    </details>
+    <details>
+      <summary>Transfer ownership</summary>
+      <div class="stack">
+        <label>New owner's wallet address
+          <input id="new-owner" placeholder="0x…" spellcheck="false" autocomplete="off">
+        </label>
+        <button class="button" id="transfer" data-prepare="{{ url_for('web.prepare_transfer', project_id=project.id) }}" data-confirm="{{ url_for('web.confirm_transfer', project_id=project.id) }}">Transfer with MetaMask</button>
+        <p id="transfer-status" class="muted" role="status"></p>
+      </div>
+    </details>
+  {% elif existing %}
+    <h2>Register on blockchain</h2>
+    <p class="notice warn">This exact code is already registered to <code title="{{ existing.owner }}">{{ existing.owner | short }}</code>, dated {{ existing.timestamp | utc }}, so it can't be registered again.</p>
+  {% elif chain_error %}
+    <h2>Register on blockchain</h2>
+    <p class="notice error">{{ chain_error }}</p>
+  {% else %}
+    <h2>Register on blockchain</h2>
+    <p class="muted">Two MetaMask confirmations. Permanent, and the project name becomes public.</p>
+    {% if project.commit_tx %}<p class="notice">Step 1 is done. Finish with the same wallet.</p>{% endif %}
+    <button class="button" id="register"
+      data-prepare="{{ url_for('web.prepare_registration', project_id=project.id) }}"
+      data-commit="{{ url_for('web.confirm_commit', project_id=project.id) }}"
+      data-reveal="{{ url_for('web.reveal_registration', project_id=project.id) }}"
+      data-confirm="{{ url_for('web.confirm_registration', project_id=project.id) }}">{{ "Finish registration" if project.commit_tx else "Register with MetaMask" }}</button>
+    <p id="register-status" class="muted" role="status"></p>
+  {% endif %}
+</section>
+
+<details class="card tech reveal">
+  <summary>Technical details</summary>
+  <dl class="facts">
+    <div><dt>Files</dt><dd>{{ project.file_count }}</dd></div>
+    <div><dt>Functions compared</dt><dd>{{ report.section_count }}</dd></div>
+    <div><dt>AI check</dt><dd>{{ "Ran" if report.ai_ran else "Did not run" }}</dd></div>
+    <div class="wide"><dt>Digest</dt><dd><code>{{ project.digest }}</code></dd></div>
+    {% if project.tx_hash %}
+    <div class="wide"><dt>Owner wallet</dt><dd><code>{{ project.wallet }}</code></dd></div>
+    <div><dt>Block</dt><dd>{{ project.block_number }}</dd></div>
+    <div class="wide"><dt>Transaction</dt><dd><code>{{ project.tx_hash }}</code></dd></div>
+    {% endif %}
+  </dl>
+  {% if report.skipped_files %}
+  <p class="muted">Files that couldn't be read (they count toward the digest but weren't compared):</p>
+  <ul>{% for file in report.skipped_files %}<li><code>{{ file.path }}</code>: {{ file.reason }}</li>{% endfor %}</ul>
+  {% endif %}
+  {% if report.partly_parsed %}
+  <p class="muted">Only partly parsed, often because of macros: {% for path in report.partly_parsed %}<code>{{ path }}</code>{{ ", " if not loop.last }}{% endfor %}</p>
+  {% endif %}
+</details>
+
+<p class="muted small"><b>Human review required.</b> Similarity isn't proof of plagiarism, and a registration shows who registered code and when, not legal ownership.</p>
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='register.js') }}"></script><script src="{{ url_for('static', filename='print.js') }}"></script>{% endblock %}

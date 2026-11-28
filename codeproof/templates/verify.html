@@ -1,0 +1,74 @@
+{% extends "base.html" %}
+{% block title %}Verify · CodeProof{% endblock %}
+{% block content %}
+<section class="card reveal">
+  <h1>Verify a project</h1>
+  <form method="post" enctype="multipart/form-data" class="stack" data-busy="Verifying…">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Code files or a ZIP
+      <input type="file" name="files" multiple accept=".py,.java,.js,.mjs,.cjs,.jsx,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.zip">
+    </label>
+    <label>Or a public GitHub repository
+      <input name="repo_url" type="url" placeholder="https://github.com/owner/project" spellcheck="false">
+    </label>
+    <label>Or paste a digest
+      <input name="digest" placeholder="64 hexadecimal characters" spellcheck="false" value="{{ digest or '' }}">
+    </label>
+    <button class="button">Verify</button>
+  </form>
+</section>
+
+<details class="card tech reveal" {% if file_result %}open{% endif %}>
+  <summary>Check one file with its proof</summary>
+  <form method="post" action="{{ url_for('web.verify_file') }}" enctype="multipart/form-data" class="stack" data-busy="Checking…">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>The source file
+      <input type="file" name="source" required>
+    </label>
+    <label>Its proof file, from the owner
+      <input type="file" name="proof" required accept=".json,application/json">
+    </label>
+    <button class="button">Check file</button>
+  </form>
+</details>
+
+{% if file_result %}
+<section class="card reveal">
+  {% if not file_result.fits %}
+    <div class="match-head"><h2><code>{{ file_result.path }}</code></h2><span class="tag bad">Doesn't match</span></div>
+    <p class="muted">This file isn't the one the proof was made for: it was changed, or it's a different file.</p>
+  {% elif file_result.record %}
+    <div class="match-head"><h2><code>{{ file_result.path }}</code></h2><span class="tag good">Part of a registered project</span></div>
+    <p>Belongs to <b>{{ file_result.record.project_name }}</b>, owned by <code title="{{ file_result.record.owner }}">{{ file_result.record.owner | short }}</code> since {{ file_result.record.timestamp | utc }}.</p>
+    <a class="button ghost" href="{{ url_for('web.certificate', digest=file_result.digest) }}">View certificate</a>
+  {% elif not chain_error %}
+    <div class="match-head"><h2><code>{{ file_result.path }}</code></h2><span class="tag">Not registered</span></div>
+    <p class="muted">The file matches the proof, but that project isn't registered on chain.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if chain_error %}
+  <p class="notice error">{{ chain_error }}</p>
+{% elif digest and record %}
+<section class="card reveal">
+  <div class="match-head">
+    <h2>{{ record.project_name }}</h2>
+    <span class="tag good">Registered on chain</span>
+  </div>
+  <p>Owned by <code title="{{ record.owner }}">{{ record.owner | short }}</code> since {{ record.timestamp | utc }}</p>
+  {% if record.registrant != record.owner %}
+  <p class="muted">Originally registered by <code title="{{ record.registrant }}">{{ record.registrant | short }}</code></p>
+  {% endif %}
+  <a class="button ghost" href="{{ url_for('web.certificate', digest=digest) }}">View certificate</a>
+</section>
+{% elif digest %}
+<section class="card reveal">
+  <div class="match-head">
+    <h2>No record</h2>
+    <span class="tag">Not registered</span>
+  </div>
+  <p class="muted">Any change to the code, or to a file's name, gives a different digest.</p>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block content %}
+{% if not user %}
+<section class="hero">
+  <div class="reveal">
+    <p class="crown">Code originality · Blockchain proof</p>
+    <h1>Prove who wrote the code first.</h1>
+    <p>Find copied code, then record your project on the blockchain with your own wallet.</p>
+    <div class="row">
+      <a class="button" href="{{ url_for('web.signup') }}">Get started</a>
+      <a class="button ghost" href="{{ url_for('web.verify') }}">Verify a project</a>
+    </div>
+  </div>
+  <div class="seal-stage reveal" aria-hidden="true">
+    <div class="seal">
+      <div class="seal-inner">
+        <div class="seal-edge"></div>
+        <div class="seal-face"><div class="ring"></div><span class="big">&lt;/&gt;</span></div>
+        <div class="seal-face back"><div class="ring"></div><span class="big">CP</span></div>
+      </div>
+    </div>
+    <div class="seal-shadow"></div>
+  </div>
+</section>
+<section class="features">
+  <div class="card feature tilt reveal"><div class="icon">1</div><h2>Detect</h2><p>Finds copied, renamed and partly edited functions in five languages.</p></div>
+  <div class="card feature tilt reveal"><div class="icon">2</div><h2>Register</h2><p>Seals your project on Ethereum with your own wallet, safe from front-running.</p></div>
+  <div class="card feature tilt reveal"><div class="icon">3</div><h2>Verify</h2><p>Anyone can check the owner and date, or prove a single file, in seconds.</p></div>
+</section>
+{% include "_stats.html" %}
+{% else %}
+{% include "_stats.html" %}
+<section class="card reveal">
+  <h1>Check a project</h1>
+  <form method="post" action="{{ url_for('web.check') }}" enctype="multipart/form-data" class="stack" data-busy="Checking…">
+    <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+    <label>Project name
+      <input name="name" maxlength="100" placeholder="my-project">
+      <span class="hint">Optional for a ZIP or GitHub link: their name is used.</span>
+    </label>
+    <label>Code files or a ZIP
+      <input type="file" name="files" multiple accept=".py,.java,.js,.mjs,.cjs,.jsx,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.zip">
+      <span class="hint">Python, Java, JavaScript, C or C++</span>
+    </label>
+    <label>Or a public GitHub repository
+      <input name="repo_url" type="url" placeholder="https://github.com/owner/project" spellcheck="false">
+    </label>
+    <button class="button">Check</button>
+  </form>
+</section>
+
+{% if projects %}
+<section class="card tilt reveal" data-tilt="3">
+  <h2>Your projects</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Project</th><th>Match</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for project in projects %}
+        <tr>
+          <td><a href="{{ url_for('web.project_report', project_id=project.id) }}">{{ project.name }}</a></td>
+          <td>{{ project.report.highest | percent }}</td>
+          <td>{% if project.tx_hash %}<span class="tag good">Registered</span>{% else %}<span class="tag">Not registered</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,55 @@
+@page { size: 1280px 720px; margin: 0; }
+  :root {
+    --night: #0d0d1a; --night2: #1a1930; --paper: #f6f4ef; --card: #fdfcf9; --line: #dedbea;
+    --ink: #0d0d1a; --body: #3e3d52; --muted: #64637a; --violet: #5b3be0; --violet-soft: #ece8fb;
+    --gold: #f2b33d; --lav: #b9b6d9; --good: #0f6b42; --good-bg: #dff3e8; --warn-bg: #fff1d6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #888; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden; background: var(--paper); padding: 64px 72px 72px; display: flex; flex-direction: column; gap: 24px; page-break-after: always; break-after: page; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .dark { background: var(--night); color: var(--paper); }
+  .eyebrow { font-family: Consolas, "Courier New", monospace; font-size: 15px; letter-spacing: 3px; text-transform: uppercase; color: var(--violet); }
+  .dark .eyebrow { color: var(--gold); }
+  h1 { font-size: 40px; line-height: 1.12; font-weight: 700; letter-spacing: -0.5px; }
+  h2 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  p, li, td, th { font-size: 17px; line-height: 1.45; color: var(--body); }
+  .dark p, .dark li { color: var(--lav); }
+  .head { display: flex; flex-direction: column; gap: 8px; }
+  .lead { font-size: 19px; color: var(--body); max-width: 1080px; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 15px; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 26px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .dark .foot { color: #8c89ad; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card.violet { border-left: 5px solid var(--violet); }
+  .card.dark2 { background: var(--night); border: none; }
+  .card.dark2 h2, .card.dark2 p { color: var(--paper); }
+  .card.dark2 p { color: var(--lav); }
+  .stat { font-size: 46px; font-weight: 700; color: var(--violet); line-height: 1; }
+  .stat-label { font-size: 15px; color: var(--muted); margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 14px; color: var(--muted); font-weight: 600; padding: 7px 10px; border-bottom: 2px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 16px; }
+  td code { font-size: 14px; color: var(--violet); }
+  .tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--violet-soft); color: var(--violet); }
+  .tag.get { background: var(--good-bg); color: var(--good); }
+  ul.clean { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  ul.clean li { padding-left: 22px; position: relative; }
+  ul.clean li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+  .dark ul.clean li::before { background: var(--gold); }
+  .code { background: var(--night); color: #e6e3f7; border-radius: 12px; padding: 16px 18px; font-family: Consolas, "Courier New", monospace; font-size: 14.5px; line-height: 1.5; white-space: pre; }
+  .code .c { color: #8c89ad; } .code .k { color: var(--gold); } .code .v { color: #9fd8ff; }
+  .formula { font-family: Cambria, Georgia, serif; font-size: 26px; color: var(--ink); text-align: center; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .flow .step { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 14px; }
+  .flow .step b { display: block; font-size: 13px; font-family: Consolas, monospace; color: var(--violet); margin-bottom: 4px; }
+  .flow .step h2 { font-size: 18px; }
+  .flow .step p { font-size: 14.5px; line-height: 1.4; }
+  .flow .arrow { width: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; }
+  .note { font-size: 15px; color: var(--muted); }
+  .eclipse { position: absolute; right: 70px; top: 150px; width: 420px; height: 420px; }
+.shot { width: 100%; border-radius: 12px; border: 1px solid var(--line); box-shadow: 0 12px 30px rgba(13,13,26,.18); display: block; }

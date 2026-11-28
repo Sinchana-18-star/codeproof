@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>CodeProof Backend</title>
+<style>
+  @page { size: 1280px 720px; margin: 0; }
+  :root {
+    --night: #0d0d1a; --night2: #1a1930; --paper: #f6f4ef; --card: #fdfcf9; --line: #dedbea;
+    --ink: #0d0d1a; --body: #3e3d52; --muted: #64637a; --violet: #5b3be0; --violet-soft: #ece8fb;
+    --gold: #f2b33d; --lav: #b9b6d9; --good: #0f6b42; --good-bg: #dff3e8; --warn-bg: #fff1d6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #888; }
+  body { font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif; color: var(--ink); -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .slide { width: 1280px; height: 720px; position: relative; overflow: hidden; background: var(--paper); padding: 64px 72px 72px; display: flex; flex-direction: column; gap: 24px; page-break-after: always; break-after: page; }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+  .dark { background: var(--night); color: var(--paper); }
+  .eyebrow { font-family: Consolas, "Courier New", monospace; font-size: 15px; letter-spacing: 3px; text-transform: uppercase; color: var(--violet); }
+  .dark .eyebrow { color: var(--gold); }
+  h1 { font-size: 40px; line-height: 1.12; font-weight: 700; letter-spacing: -0.5px; }
+  h2 { font-size: 20px; font-weight: 600; margin-bottom: 6px; }
+  p, li, td, th { font-size: 17px; line-height: 1.45; color: var(--body); }
+  .dark p, .dark li { color: var(--lav); }
+  .head { display: flex; flex-direction: column; gap: 8px; }
+  .lead { font-size: 19px; color: var(--body); max-width: 1080px; }
+  code, .mono { font-family: Consolas, "Courier New", monospace; font-size: 15px; }
+  .foot { position: absolute; left: 72px; right: 72px; bottom: 26px; display: flex; justify-content: space-between; font-size: 13px; color: var(--muted); }
+  .dark .foot { color: #8c89ad; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; }
+  .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px 22px; }
+  .card.violet { border-left: 5px solid var(--violet); }
+  .card.dark2 { background: var(--night); border: none; }
+  .card.dark2 h2, .card.dark2 p { color: var(--paper); }
+  .card.dark2 p { color: var(--lav); }
+  .stat { font-size: 46px; font-weight: 700; color: var(--violet); line-height: 1; }
+  .stat-label { font-size: 15px; color: var(--muted); margin-top: 8px; }
+  table { width: 100%; border-collapse: collapse; }
+  th { text-align: left; font-size: 14px; color: var(--muted); font-weight: 600; padding: 7px 10px; border-bottom: 2px solid var(--line); }
+  td { padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; font-size: 16px; }
+  td code { font-size: 14px; color: var(--violet); }
+  .tag { display: inline-block; padding: 1px 10px; border-radius: 999px; font-size: 13px; font-weight: 600; background: var(--violet-soft); color: var(--violet); }
+  .tag.get { background: var(--good-bg); color: var(--good); }
+  ul.clean { list-style: none; display: flex; flex-direction: column; gap: 9px; }
+  ul.clean li { padding-left: 22px; position: relative; }
+  ul.clean li::before { content: ""; position: absolute; left: 2px; top: 10px; width: 8px; height: 8px; border-radius: 50%; background: var(--violet); }
+  .dark ul.clean li::before { background: var(--gold); }
+  .code { background: var(--night); color: #e6e3f7; border-radius: 12px; padding: 16px 18px; font-family: Consolas, "Courier New", monospace; font-size: 14.5px; line-height: 1.5; white-space: pre; }
+  .code .c { color: #8c89ad; } .code .k { color: var(--gold); } .code .v { color: #9fd8ff; }
+  .formula { font-family: Cambria, Georgia, serif; font-size: 26px; color: var(--ink); text-align: center; padding: 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; }
+  .flow { display: flex; align-items: stretch; gap: 0; }
+  .flow .step { flex: 1; background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 14px; }
+  .flow .step b { display: block; font-size: 13px; font-family: Consolas, monospace; color: var(--violet); margin-bottom: 4px; }
+  .flow .step h2 { font-size: 18px; }
+  .flow .step p { font-size: 14.5px; line-height: 1.4; }
+  .flow .arrow { width: 22px; display: flex; align-items: center; justify-content: center; color: var(--muted); font-size: 18px; }
+  .note { font-size: 15px; color: var(--muted); }
+  .eclipse { position: absolute; right: 70px; top: 150px; width: 420px; height: 420px; }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="slide dark" style="background: radial-gradient(circle at 76% 48%, #2a1f5c 0%, #0d0d1a 58%); justify-content: space-between;">
+  <svg class="eclipse" viewBox="0 0 700 700" aria-hidden="true"><defs><radialGradient id="cor" cx="50%" cy="50%" r="50%"><stop offset="0.55" stop-color="#F2B33D" stop-opacity="0.95"/><stop offset="0.63" stop-color="#F28C3D" stop-opacity="0.5"/><stop offset="0.8" stop-color="#7C5CFF" stop-opacity="0.2"/><stop offset="1" stop-color="#7C5CFF" stop-opacity="0"/></radialGradient></defs><circle cx="350" cy="350" r="350" fill="url(#cor)"/><circle cx="350" cy="350" r="199" fill="none" stroke="#FFE7B0" stroke-width="4"/><circle cx="350" cy="350" r="196" fill="#0D0D1A"/><text x="350" y="372" text-anchor="middle" font-family="Consolas, monospace" font-size="64" font-weight="700" fill="#4A3C8C">&lt;/&gt;</text></svg>
+  <p class="eyebrow">Team Eclipse · Blockchain mini project</p>
+  <div style="display:flex; flex-direction:column; gap:18px; max-width: 700px;">
+    <h1 style="font-size: 76px; letter-spacing: -2px; color: var(--paper);">CodeProof</h1>
+    <p style="font-size: 30px; color: #cfcbea; line-height: 1.25;">Backend architecture: how the originality check and blockchain registration work</p>
+  </div>
+  <div style="display:flex; gap: 40px;">
+    <div style="border-left: 3px solid var(--gold); padding-left: 14px;"><p style="color: var(--paper); font-weight:600;">Sinchana D</p><p class="mono" style="color: var(--lav);">4MH24IC045</p></div>
+    <div style="border-left: 3px solid var(--gold); padding-left: 14px;"><p style="color: var(--paper); font-weight:600;">Sanidhya S</p><p class="mono" style="color: var(--lav);">4MH24IC039</p></div>
+    <div style="border-left: 3px solid var(--gold); padding-left: 14px;"><p style="color: var(--paper); font-weight:600;">Mohan Shetty</p><p class="mono" style="color: var(--lav);">4MH24IC025</p></div>
+    <div style="border-left: 3px solid var(--violet); padding-left: 14px;"><p style="color: var(--paper); font-weight:600;">Guide: Prof. Thejaswini N.</p><p style="color: var(--lav); font-size: 15px;">Dept. of CSE (IoT, Cyber Security incl. Blockchain), MITM</p></div>
+  </div>
+</section>
+
+<!-- 2. At a glance -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">01 · At a glance</p><h1>A Python backend, a Solidity contract, and the browser's wallet</h1></div>
+  <div class="grid4">
+    <div class="card"><div class="stat">1,975</div><div class="stat-label">lines of Python in 12 backend modules</div></div>
+    <div class="card"><div class="stat">112</div><div class="stat-label">lines of Solidity in one smart contract</div></div>
+    <div class="card"><div class="stat">17</div><div class="stat-label">web routes (pages and JSON endpoints)</div></div>
+    <div class="card"><div class="stat">131</div><div class="stat-label">automated tests, all passing</div></div>
+  </div>
+  <table>
+    <thead><tr><th style="width:24%">Layer</th><th style="width:36%">Technology</th><th>Used for</th></tr></thead>
+    <tbody>
+      <tr><td>Web server</td><td>Python 3.14, Flask 3.1</td><td>Pages, accounts, JSON endpoints for the wallet</td></tr>
+      <tr><td>Database</td><td>SQLite</td><td>Users, fingerprints, reports, registration records</td></tr>
+      <tr><td>Code analysis</td><td>Python <code>ast</code>, tree-sitter</td><td>Splitting Python, Java, JavaScript, C and C++ into functions</td></tr>
+      <tr><td>Fingerprints</td><td>SHA-256, BLAKE2b, winnowing</td><td>Function fingerprints and the project's Merkle-root digest</td></tr>
+      <tr><td>AI similarity</td><td>PyTorch, Transformers, CodeBERT</td><td>Code embeddings as an extra similarity signal</td></tr>
+      <tr><td>Blockchain</td><td>Solidity 0.8.24, Ganache, Web3.py 8</td><td>Commit-reveal registration, ownership, verification</td></tr>
+    </tbody>
+  </table>
+  <div class="foot"><span>CodeProof · Backend</span><span>2</span></div>
+</section>
+
+<!-- 3. Architecture -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">02 · Architecture</p><h1>The server checks code off chain; the wallet writes to the chain</h1></div>
+  <svg viewBox="0 0 1136 470" width="1056" height="437" role="img" aria-label="Architecture diagram">
+    <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64637a"/></marker></defs>
+    <g font-family="Segoe UI, Arial" font-size="15">
+      <!-- Browser -->
+      <rect x="0" y="40" width="210" height="330" rx="14" fill="#fdfcf9" stroke="#dedbea"/>
+      <text x="20" y="72" font-size="17" font-weight="700" fill="#0d0d1a">Browser</text>
+      <rect x="20" y="92" width="170" height="92" rx="10" fill="#ece8fb" stroke="#5b3be0"/>
+      <text x="36" y="120" font-weight="600" fill="#0d0d1a">Web pages</text>
+      <text x="36" y="142" fill="#3e3d52">HTML, CSS, JS</text>
+      <text x="36" y="162" fill="#3e3d52">register.js</text>
+      <rect x="20" y="210" width="170" height="92" rx="10" fill="#fff1d6" stroke="#c98a14"/>
+      <text x="36" y="238" font-weight="600" fill="#0d0d1a">MetaMask</text>
+      <text x="36" y="260" fill="#3e3d52">holds the private key,</text>
+      <text x="36" y="280" fill="#3e3d52">signs transactions</text>
+      <!-- Flask -->
+      <rect x="290" y="0" width="560" height="440" rx="14" fill="#fdfcf9" stroke="#dedbea"/>
+      <text x="310" y="32" font-size="17" font-weight="700" fill="#0d0d1a">Flask server  (codeproof/)</text>
+      <rect x="310" y="50" width="520" height="56" rx="10" fill="#ece8fb" stroke="#5b3be0"/>
+      <text x="326" y="76" font-weight="600" fill="#0d0d1a">web.py</text>
+      <text x="326" y="96" fill="#3e3d52">routes, sessions, CSRF, access control</text>
+      <rect x="310" y="126" width="160" height="92" rx="10" fill="none" stroke="#9c99b8"/>
+      <text x="324" y="152" font-weight="600" fill="#0d0d1a">project.py</text>
+      <text x="324" y="174" fill="#3e3d52">upload, ZIP,</text>
+      <text x="324" y="194" fill="#3e3d52">Merkle digest</text>
+      <rect x="490" y="126" width="160" height="92" rx="10" fill="none" stroke="#9c99b8"/>
+      <text x="504" y="152" font-weight="600" fill="#0d0d1a">analyzer.py</text>
+      <text x="504" y="174" fill="#3e3d52">languages.py</text>
+      <text x="504" y="194" fill="#3e3d52">split into functions</text>
+      <rect x="670" y="126" width="160" height="92" rx="10" fill="none" stroke="#9c99b8"/>
+      <text x="684" y="152" font-weight="600" fill="#0d0d1a">fingerprints.py</text>
+      <text x="684" y="174" fill="#3e3d52">3 hashes per</text>
+      <text x="684" y="194" fill="#3e3d52">function, winnowing</text>
+      <rect x="310" y="238" width="250" height="92" rx="10" fill="none" stroke="#9c99b8"/>
+      <text x="324" y="264" font-weight="600" fill="#0d0d1a">similarity.py  +  ai.py</text>
+      <text x="324" y="286" fill="#3e3d52">one-to-one matching, Jaccard,</text>
+      <text x="324" y="306" fill="#3e3d52">CodeBERT embeddings</text>
+      <rect x="580" y="238" width="250" height="92" rx="10" fill="none" stroke="#9c99b8"/>
+      <text x="594" y="264" font-weight="600" fill="#0d0d1a">chain.py</text>
+      <text x="594" y="286" fill="#3e3d52">Web3.py: builds transactions,</text>
+      <text x="594" y="306" fill="#3e3d52">checks receipts and events</text>
+      <rect x="310" y="350" width="520" height="80" rx="10" fill="none" stroke="#9c99b8"/>
+      <text x="324" y="378" font-weight="600" fill="#0d0d1a">db.py  →  SQLite</text>
+      <text x="324" y="400" fill="#3e3d52">users, fingerprints, reports, registrations. Never source code.</text>
+      <!-- Chain -->
+      <rect x="930" y="100" width="206" height="230" rx="14" fill="#0d0d1a"/>
+      <text x="950" y="132" font-size="17" font-weight="700" fill="#f6f4ef">Ganache chain</text>
+      <text x="950" y="156" fill="#b9b6d9">chain ID 1337</text>
+      <rect x="950" y="176" width="166" height="132" rx="10" fill="#1a1930" stroke="#f2b33d"/>
+      <text x="966" y="204" font-weight="600" fill="#f6f4ef">CodeProof-</text>
+      <text x="966" y="224" font-weight="600" fill="#f6f4ef">Registry.sol</text>
+      <text x="966" y="252" fill="#b9b6d9">commit, reveal,</text>
+      <text x="966" y="272" fill="#b9b6d9">transfer, getRecord</text>
+      <!-- arrows -->
+      <g fill="none" stroke="#64637a" stroke-width="1.6">
+        <path d="M190 138 H306" marker-end="url(#a)"/>
+        <path d="M470 172 H486" marker-end="url(#a)"/>
+        <path d="M650 172 H666" marker-end="url(#a)"/>
+        <path d="M750 218 V230 H435 V234" marker-end="url(#a)"/>
+        <path d="M105 302 V462 H1033 V334" marker-end="url(#a)"/>
+        <path d="M830 284 H926" marker-end="url(#a)" marker-start="url(#a)"/>
+        <path d="M435 330 V346" marker-end="url(#a)"/>
+      </g>
+      <text x="836" y="276" font-size="13" fill="#64637a">reads, verifies</text>
+      <text x="214" y="128" font-size="13" fill="#64637a">HTTP</text>
+      <text x="400" y="451" font-size="13" fill="#64637a" stroke="#f6f4ef" stroke-width="6" paint-order="stroke">MetaMask sends signed transactions straight to the chain</text>
+    </g>
+  </svg>
+  <p class="note" style="margin-top:-6px;">The server never holds a private key. It prepares each transaction; MetaMask signs and sends it straight to the chain; the server then verifies the result on chain.</p>
+  <div class="foot"><span>CodeProof · Backend</span><span>3</span></div>
+</section>
+
+<!-- 4. Source files -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">03 · Code organisation</p><h1>Twelve small modules, each with one job</h1></div>
+  <table>
+    <thead><tr><th style="width:22%">File</th><th>Responsibility</th><th style="width:9%; text-align:right">Lines</th></tr></thead>
+    <tbody>
+      <tr><td><code>web.py</code></td><td>All 17 routes, login and lockout, CSRF, security headers, reports, file proofs</td><td style="text-align:right">695</td></tr>
+      <tr><td><code>chain.py</code></td><td>Web3.py client: commitment hash, transactions, event checks, explorer, deploy</td><td style="text-align:right">291</td></tr>
+      <tr><td><code>languages.py</code></td><td>Java, JavaScript, C and C++ parsing with tree-sitter</td><td style="text-align:right">190</td></tr>
+      <tr><td><code>project.py</code></td><td>Reading uploads and ZIPs safely, Merkle-root digest and single-file proofs</td><td style="text-align:right">203</td></tr>
+      <tr><td><code>analyzer.py</code></td><td>Python parsing with the built-in AST, rename-proof tokenizer</td><td style="text-align:right">126</td></tr>
+      <tr><td><code>ai.py</code></td><td>CodeBERT model: loads once at startup, embeds functions</td><td style="text-align:right">105</td></tr>
+      <tr><td><code>similarity.py</code></td><td>Pair scoring, one-to-one matching, Jaccard and containment</td><td style="text-align:right">96</td></tr>
+      <tr><td><code>fingerprints.py</code></td><td>The three fingerprints and the winnowing algorithm</td><td style="text-align:right">76</td></tr>
+      <tr><td><code>github.py</code></td><td>Importing a public GitHub repository, safely</td><td style="text-align:right">65</td></tr>
+      <tr><td><code>db.py</code></td><td>SQLite schema and upgrades for older databases</td><td style="text-align:right">73</td></tr>
+      <tr><td><code>__init__.py</code>, <code>deploy.py</code></td><td>App setup, background AI loading, contract deployment command</td><td style="text-align:right">55</td></tr>
+      <tr><td><code>CodeProofRegistry.sol</code></td><td>The smart contract (in <code>contracts/</code>)</td><td style="text-align:right">112</td></tr>
+    </tbody>
+  </table>
+  <div class="foot"><span>CodeProof · Backend</span><span>4</span></div>
+</section>
+
+<!-- 5. Check pipeline -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">04 · The originality check</p><h1>From upload to report in six steps, in about 5 seconds</h1></div>
+  <div class="flow">
+    <div class="step"><b>1 · project.py</b><h2>Read</h2><p>Files, a ZIP or a public GitHub repository, read in memory, never unpacked to disk. Limits: 2 MB per file, 50 MB total.</p></div>
+    <div class="arrow">›</div>
+    <div class="step"><b>2 · project.py</b><h2>Digest</h2><p>A Merkle root over every file's path and contents becomes the project's ID.</p></div>
+    <div class="arrow">›</div>
+    <div class="step"><b>3 · analyzer / languages</b><h2>Split</h2><p>Code is parsed and cut into functions, methods and top-level code.</p></div>
+    <div class="arrow">›</div>
+    <div class="step"><b>4 · fingerprints.py</b><h2>Fingerprint</h2><p>Each function gets exact, structural and winnowed fingerprints. Tiny functions (under 30 tokens) are skipped.</p></div>
+    <div class="arrow">›</div>
+    <div class="step"><b>5 · similarity.py</b><h2>Compare</h2><p>Against every registered project, function by function, one-to-one.</p></div>
+    <div class="arrow">›</div>
+    <div class="step"><b>6 · web.py</b><h2>Report</h2><p>Scores and matches are saved as JSON. Source code is thrown away.</p></div>
+  </div>
+  <div class="grid2">
+    <div class="card violet"><h2>Upload safety</h2><p>Paths with <code>..</code>, absolute paths and drive letters are dropped. Sizes are measured on the real bytes, because a ZIP header can lie. Encrypted or broken ZIPs give a clear error.</p></div>
+    <div class="card violet"><h2>Files that won't parse</h2><p>A file with a syntax error is listed in the report and skipped, not fatal. C code that tree-sitter only partly understands, often because of macros, is flagged as partly parsed.</p></div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>5</span></div>
+</section>
+
+<!-- 6. Tokenizer -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">05 · Code analysis</p><h1>Renaming doesn't hide a copy: both functions give the same tokens</h1></div>
+  <div class="grid2">
+    <div class="code"><span class="c"># Original</span>
+<span class="k">def</span> <span class="v">total_value</span>(inventory):
+    total = 0
+    <span class="k">for</span> item <span class="k">in</span> inventory.values():
+        total += item.qty * item.price
+    <span class="k">return</span> total</div>
+    <div class="code"><span class="c"># Copy: renamed, comment added</span>
+<span class="k">def</span> <span class="v">stock_worth</span>(products):
+    worth = 0  <span class="c"># running sum</span>
+    <span class="k">for</span> p <span class="k">in</span> products.values():
+        worth += p.count * p.cost
+    <span class="k">return</span> worth</div>
+  </div>
+  <div class="card" style="padding: 14px 20px;"><p class="mono" style="font-size: 14.5px; color: var(--ink);">arguments arg <b>ID0</b> Assign Name <b>ID1</b> Constant CONST:int For Name <b>ID2</b> Call Attribute Name <b>ID0</b> <b>ID3</b> AugAssign Name <b>ID1</b> Add BinOp …</p></div>
+  <div class="grid3">
+    <div><h2>Names become numbers</h2><p>Each identifier becomes ID0, ID1… in order of first use, so renaming changes nothing, but <code>a + a</code> still differs from <code>a + b</code>.</p></div>
+    <div><h2>Noise is dropped</h2><p>Comments, formatting, docstrings, type hints, literal values and optional braces <code>{ }</code> don't affect the tokens.</p></div>
+    <div><h2>Five languages</h2><p>Python uses its own AST. Java, JavaScript, C and C++ use tree-sitter with one shared tokenizer, the approach of the Dolos detector.</p></div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>6</span></div>
+</section>
+
+<!-- 7. Fingerprints -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">06 · Fingerprints</p><h1>Three fingerprints per function, from strictest to loosest</h1></div>
+  <div class="grid3">
+    <div class="card violet"><h2>Exact hash</h2><p>SHA-256 of the syntax tree with real names. Same code apart from comments and formatting.</p><p style="margin-top:8px;"><span class="tag">→ "Identical"</span></p></div>
+    <div class="card violet"><h2>Structural hash</h2><p>SHA-256 of the numbered token sequence. Same structure with everything renamed.</p><p style="margin-top:8px;"><span class="tag">→ "Renamed copy"</span></p></div>
+    <div class="card violet"><h2>Winnowed k-grams</h2><p>Hashes of overlapping 10-token runs, thinned by winnowing (window 4). Survives partial edits.</p><p style="margin-top:8px;"><span class="tag">→ "Partly edited"</span></p></div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h2>Winnowing (MOSS, SIGMOD 2003)</h2><p>From every window of 4 consecutive k-gram hashes, keep the smallest. Any copied run of at least <b>13 tokens</b> (4 + 10 − 1) is guaranteed to share a fingerprint, while far fewer hashes are stored.</p></div>
+    <div class="card"><h2>Project digest: a Merkle root</h2><p class="mono" style="font-size:14px; color: var(--ink); line-height:1.6;">leaf = SHA-256(0x00 ‖ path ‖ 0x00 ‖ SHA-256(content))<br>node = SHA-256(0x01 ‖ left ‖ right)</p><p style="margin-top:6px;">Line endings are normalised. Odd nodes move up unchanged, so two different file lists can't share a root.</p></div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>7</span></div>
+</section>
+
+<!-- 8. Similarity -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">07 · Similarity scoring</p><h1>Jaccard similarity, with partial matches counted as fractions</h1></div>
+  <div class="grid2" style="align-items: start;">
+    <div style="display:flex; flex-direction:column; gap: 16px;">
+      <div class="formula">J(A, B) = S / ( |A| + |B| − S )</div>
+      <div class="formula">containment = S / |A|</div>
+      <p>A and B are the two projects' functions. S is the sum of the matched pairs' scores, so when every match is identical this is the paper's plain Jaccard. Containment stays high when a small project is copied into a big one.</p>
+    </div>
+    <table>
+      <thead><tr><th>Pair test, in order</th><th style="width:30%">Score</th></tr></thead>
+      <tbody>
+        <tr><td>Exact hashes equal</td><td>1.0 · Identical</td></tr>
+        <tr><td>Structural hashes equal</td><td>1.0 · Renamed copy</td></tr>
+        <tr><td>Winnowed-set Jaccard ≥ 0.30</td><td>that value · Partly edited</td></tr>
+        <tr><td>CodeBERT cosine ≥ 0.997</td><td>scaled · AI: very similar</td></tr>
+        <tr><td>Different languages</td><td>never matched</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="grid3">
+    <div class="card"><h2>One-to-one matching</h2><p>Candidate pairs are sorted by score and taken greedily, so one function can't match ten copies of itself.</p></div>
+    <div class="card"><h2>Threshold from data</h2><p>Of 815,533 unrelated standard-library function pairs, 16 (0.002%) reach 0.30.</p></div>
+    <div class="card"><h2>Warning level</h2><p>"Possible reuse" appears when 50% or more of the submitted code matches one project.</p></div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>8</span></div>
+</section>
+
+<!-- 9. AI -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">08 · AI similarity</p><h1>CodeBERT runs on every check, but only as a supporting signal</h1></div>
+  <div class="grid2" style="align-items:start;">
+    <div style="display:flex; flex-direction:column; gap: 14px;">
+      <h2>How it is wired in</h2>
+      <ul class="clean">
+        <li>Each function's source goes through <code>microsoft/codebert-base</code>; token vectors are averaged and normalised.</li>
+        <li>Two functions match when their cosine similarity is at least 0.997.</li>
+        <li>The model loads <b>once</b>, in a background thread when the server starts, from the local cache, behind a lock.</li>
+        <li>If PyTorch or the model is missing, the check still runs and the report says "AI check: did not run".</li>
+      </ul>
+    </div>
+    <div style="display:flex; flex-direction:column; gap: 12px;">
+      <h2>Model comparison (40 rewrite pairs)</h2>
+      <table>
+        <thead><tr><th>Model</th><th>Ranks rewrites above unrelated</th><th>Caught at safe threshold</th></tr></thead>
+        <tbody>
+          <tr><td>UniXcoder</td><td>96%</td><td>5–30%</td></tr>
+          <tr><td>GraphCodeBERT</td><td>91%</td><td>5–10%</td></tr>
+          <tr><td>CodeBERT (in use)</td><td>60%</td><td>0–10%</td></tr>
+        </tbody>
+      </table>
+      <p class="note">Thresholds were set so only 0.1% of unrelated pairs pass. No model was reliable enough to accuse anyone on its own.</p>
+    </div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>9</span></div>
+</section>
+
+<!-- 10. Smart contract -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">09 · Smart contract</p><h1>CodeProofRegistry.sol stores who registered a digest, and when</h1></div>
+  <div class="grid2" style="align-items:start;">
+    <table>
+      <thead><tr><th>Function</th><th>What it does</th></tr></thead>
+      <tbody>
+        <tr><td><code>commit(commitment)</code></td><td>Stores a sealed hash with its time and block</td></tr>
+        <tr><td><code>reveal(digest, salt, name)</code></td><td>Proves the commitment in a later block; registers the digest to the sender</td></tr>
+        <tr><td><code>transferOwnership(digest, to)</code></td><td>Owner hands the project to another wallet</td></tr>
+        <tr><td><code>getRecord(digest)</code></td><td>Owner, original registrant, time, project name</td></tr>
+        <tr><td><code>commitmentFor(...)</code></td><td>The hash the reveal must match</td></tr>
+      </tbody>
+    </table>
+    <div style="display:flex; flex-direction:column; gap: 14px;">
+      <div class="code"><span class="k">struct</span> Record {
+    address owner;        <span class="c">// current owner</span>
+    address registrant;   <span class="c">// first registrant</span>
+    uint64  committedAt;  <span class="c">// the proof's time</span>
+    uint64  commitBlock;
+    string  projectName;  <span class="c">// max 100 bytes</span>
+}
+<span class="k">mapping</span>(bytes32 => Record) records;</div>
+      <p><b>Events:</b> Committed, ProjectRegistered, OwnershipTransferred. <b>Errors:</b> EmptyValue, InvalidName, AlreadyCommitted, NoCommitment, RevealTooEarly, AlreadyRegistered, NotOwner.</p>
+    </div>
+  </div>
+  <p class="note">Compiled with solc 0.8.24 for the Paris EVM, deployed by <code>python -m codeproof.deploy</code>. Only the digest and project name go on chain, never code.</p>
+  <div class="foot"><span>CodeProof · Backend</span><span>10</span></div>
+</section>
+
+<!-- 11. Commit-reveal sequence -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">10 · Registration flow</p><h1>Commit-reveal: a copier watching the network can't register first</h1></div>
+  <svg viewBox="0 0 1136 430" width="1136" height="430" role="img" aria-label="Commit-reveal sequence">
+    <defs><marker id="s" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#3e3d52"/></marker></defs>
+    <g font-family="Segoe UI, Arial" font-size="15">
+      <rect x="40" y="0" width="220" height="40" rx="10" fill="#fff1d6" stroke="#c98a14"/><text x="150" y="26" text-anchor="middle" font-weight="700">Browser + MetaMask</text>
+      <rect x="458" y="0" width="220" height="40" rx="10" fill="#ece8fb" stroke="#5b3be0"/><text x="568" y="26" text-anchor="middle" font-weight="700">Flask server</text>
+      <rect x="876" y="0" width="220" height="40" rx="10" fill="#0d0d1a"/><text x="986" y="26" text-anchor="middle" font-weight="700" fill="#f6f4ef">Smart contract</text>
+      <g stroke="#c9c6db" stroke-width="2" stroke-dasharray="5 5"><line x1="150" y1="40" x2="150" y2="352"/><line x1="568" y1="40" x2="568" y2="352"/><line x1="986" y1="40" x2="986" y2="352"/></g>
+      <g stroke="#3e3d52" stroke-width="1.6" fill="none">
+        <path d="M150 74 H564" marker-end="url(#s)"/>
+        <path d="M568 112 H154" marker-end="url(#s)"/>
+        <path d="M150 150 H982" marker-end="url(#s)"/>
+        <path d="M150 188 H564" marker-end="url(#s)"/>
+        <path d="M568 226 H154" marker-end="url(#s)"/>
+        <path d="M150 264 H982" marker-end="url(#s)"/>
+        <path d="M150 302 H564" marker-end="url(#s)"/>
+        <path d="M568 340 H982" marker-end="url(#s)" stroke-dasharray="4 4"/>
+      </g>
+      <g fill="#0d0d1a" stroke="#f6f4ef" stroke-width="7" paint-order="stroke">
+        <text x="170" y="66">1. prepare(wallet)</text>
+        <text x="556" y="104" text-anchor="end">2. random salt, commitment = keccak(digest, wallet, salt)</text>
+        <text x="300" y="142" font-weight="600">3. commit(commitment): reveals nothing, fixes the time</text>
+        <text x="170" y="180">4. commit tx hash → server checks the Committed event</text>
+        <text x="556" y="218" text-anchor="end">5. reveal data: digest, salt, project name</text>
+        <text x="300" y="256" font-weight="600">6. reveal(digest, salt, name), in a later block</text>
+        <text x="170" y="294">7. reveal tx hash</text>
+        <text x="600" y="332">8. server checks status, contract address, ProjectRegistered event</text>
+      </g>
+      <rect x="40" y="360" width="1056" height="62" rx="10" fill="#fdfcf9" stroke="#dedbea"/>
+      <text x="60" y="386" fill="#3e3d52">The commitment names the wallet, so copying it is useless. A copier who sees step 6 can only commit after step 3,</text>
+      <text x="60" y="408" fill="#3e3d52">and the contract always keeps the <tspan font-weight="700" fill="#0d0d1a">earlier commitment</tspan>, even if the copier's reveal is mined first.</text>
+    </g>
+  </svg>
+  <div class="foot"><span>CodeProof · Backend</span><span>11</span></div>
+</section>
+
+<!-- 12. API -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">11 · Web routes</p><h1>17 routes: pages for people, JSON endpoints for the wallet script</h1></div>
+  <div class="grid2" style="align-items:start; gap: 28px;">
+    <table>
+      <thead><tr><th style="width:18%">Method</th><th>Route</th><th>Purpose</th></tr></thead>
+      <tbody>
+        <tr><td><span class="tag get">GET</span></td><td><code>/</code></td><td>Home: upload form and projects</td></tr>
+        <tr><td><span class="tag">POST</span></td><td><code>/signup</code>, <code>/login</code>, <code>/logout</code></td><td>Accounts</td></tr>
+        <tr><td><span class="tag get">GET</span></td><td><code>/explorer</code></td><td>All registrations, from the chain</td></tr>
+        <tr><td><span class="tag">POST</span></td><td><code>/check</code></td><td>Run the originality check</td></tr>
+        <tr><td><span class="tag get">GET</span></td><td><code>/projects/&lt;id&gt;</code></td><td>Report (owner only)</td></tr>
+        <tr><td><span class="tag get">GET</span> <span class="tag">POST</span></td><td><code>/verify</code></td><td>Public check by upload or digest</td></tr>
+        <tr><td><span class="tag get">GET</span></td><td><code>/certificate/&lt;digest&gt;</code></td><td>Printable certificate, QR code</td></tr>
+        <tr><td><span class="tag get">GET</span></td><td><code>/projects/&lt;id&gt;/proof</code></td><td>Single-file proof (owner only)</td></tr>
+        <tr><td><span class="tag">POST</span></td><td><code>/verify/file</code></td><td>Check one file with its proof</td></tr>
+      </tbody>
+    </table>
+    <table>
+      <thead><tr><th>JSON endpoint under <code>/projects/&lt;id&gt;/</code></th><th>Returns</th></tr></thead>
+      <tbody>
+        <tr><td><code>register/prepare</code></td><td>Commit transaction data</td></tr>
+        <tr><td><code>commit/confirm</code></td><td>Checks the commit on chain</td></tr>
+        <tr><td><code>register/reveal</code></td><td>Reveal transaction data</td></tr>
+        <tr><td><code>register/confirm</code></td><td>Checks and saves the registration</td></tr>
+        <tr><td><code>transfer/prepare</code></td><td>Transfer transaction data</td></tr>
+        <tr><td><code>transfer/confirm</code></td><td>Checks and saves the new owner</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="note">Every POST needs the session's CSRF token. Chain errors come back as HTTP 503 with a readable message; bad transactions as 400.</p>
+  <div class="foot"><span>CodeProof · Backend</span><span>12</span></div>
+</section>
+
+<!-- 13. Database -->
+<section class="slide" style="gap: 18px;">
+  <div class="head"><p class="eyebrow">12 · Database</p><h1>Two SQLite tables: fingerprints and records, never source code</h1></div>
+  <div class="grid2" style="align-items:start; grid-template-columns: 1fr 1.6fr;">
+    <div class="card"><h2><code style="font-size:18px;">users</code></h2>
+      <table><tbody>
+        <tr><td><code>id</code></td><td>primary key</td></tr>
+        <tr><td><code>username</code></td><td>unique, case-insensitive</td></tr>
+        <tr><td><code>password_hash</code></td><td>scrypt with a random salt</td></tr>
+        <tr><td><code>created_at</code></td><td>time</td></tr>
+      </tbody></table>
+    </div>
+    <div class="card"><h2><code style="font-size:18px;">projects</code></h2>
+      <table><tbody>
+        <tr><td><code>user_id, name, digest, file_count</code></td><td>who checked what</td></tr>
+        <tr><td><code>sections</code></td><td>JSON: each function's fingerprints and line numbers</td></tr>
+        <tr><td><code>report</code></td><td>JSON: scores and matches at check time</td></tr>
+        <tr><td><code>wallet, tx_hash, block_number, chain_id, registered_at</code></td><td>the confirmed registration</td></tr>
+        <tr><td><code>pending_wallet, salt, commitment, commit_tx</code></td><td>a registration in progress</td></tr>
+      </tbody></table>
+    </div>
+  </div>
+  <div class="grid3">
+    <div><h2>One registration per digest</h2><p>A partial unique index stops two projects recording the same registered code.</p></div>
+    <div><h2>The chain wins</h2><p>Reports re-check stored records against the contract and flag any difference.</p></div>
+    <div><h2>Upgrades itself</h2><p>Older databases get the newer columns added automatically on startup.</p></div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>13</span></div>
+</section>
+
+<!-- 14. Security -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">13 · Security</p><h1>Built so a mistake or a malicious upload can't do much harm</h1></div>
+  <div class="grid2">
+    <div class="card"><h2>Web</h2>
+      <ul class="clean">
+        <li>CSRF token on every POST, compared in constant time</li>
+        <li>Content Security Policy: only the site's own scripts can run</li>
+        <li>Passwords hashed with scrypt; login locked 10 minutes after 5 wrong tries</li>
+        <li>Projects visible only to their owner (others get "not found")</li>
+        <li>All page output escaped against script injection</li>
+      </ul>
+    </div>
+    <div class="card"><h2>Uploads and blockchain</h2>
+      <ul class="clean">
+        <li>ZIPs read in memory; path tricks rejected; real sizes enforced</li>
+        <li>The server never holds or sees a private key</li>
+        <li>Every transaction checked: success, our contract, the right event</li>
+        <li>Commit-reveal defeats front-running; the salt stays secret until reveal</li>
+        <li>Free test ETH only on local chain IDs 1337 and 31337</li>
+      </ul>
+    </div>
+  </div>
+  <p class="note">Not yet hardened for public hosting: it runs on Flask's development server over plain HTTP.</p>
+  <div class="foot"><span>CodeProof · Backend</span><span>14</span></div>
+</section>
+
+<!-- 15. Testing -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">14 · Testing</p><h1>131 automated tests, including attacks on a real blockchain</h1></div>
+  <div class="grid4">
+    <div class="card"><div class="stat">35</div><h2 style="margin-top:10px;">Analysis tests</h2><p>Renames, comments, braces, five languages, winnowing guarantee, Merkle collisions, ZIP bombs and path tricks.</p></div>
+    <div class="card"><div class="stat">35</div><h2 style="margin-top:10px;">Website tests</h2><p>Accounts, CSRF, access control, escaping, two-step registration, transfer, certificate, database upgrades.</p></div>
+    <div class="card"><div class="stat">19</div><h2 style="margin-top:10px;">Contract tests</h2><p>On a real Ganache chain: front-running, copied commitments, same-block reveal, transfer by a non-owner.</p></div>
+    <div class="card"><div class="stat">20</div><h2 style="margin-top:10px;">New-feature tests</h2><p>File proofs, tampered proofs, GitHub import, login lockout, explorer, PDF report.</p></div>
+  </div>
+  <p class="note">Some tests run several cases, giving 131 in total. Evaluation scripts: <code>evaluate.py</code> (sample projects), <code>calibrate.py</code> (false matches), <code>compare_models.py</code> (AI models).</p>
+  <table>
+    <thead><tr><th>Compared with the registered original</th><th>Code matched</th><th>Result</th></tr></thead>
+    <tbody>
+      <tr><td>Every name changed (Python, Java, JavaScript)</td><td>100%</td><td>Renamed copy</td></tr>
+      <tr><td>Renamed and partly rewritten (Python)</td><td>62%</td><td>Partly edited</td></tr>
+      <tr><td>Unrelated project</td><td>0%</td><td>No match</td></tr>
+    </tbody>
+  </table>
+  <div class="foot"><span>CodeProof · Backend</span><span>15</span></div>
+</section>
+
+<!-- 16. Latest additions -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">15 · Latest additions</p><h1>Prove one file privately, import from GitHub, stop password guessing</h1></div>
+  <div class="grid3">
+    <div class="card violet"><h2>Single-file proof</h2><p>The owner downloads a small proof for one file: the sibling hashes on its path up the Merkle tree. Anyone can rebuild the registered digest from that one file, so it is proven part of the project <b>without revealing the other files</b>.</p></div>
+    <div class="card violet"><h2>GitHub import</h2><p>Paste a public repository link instead of uploading a ZIP. Only github.com is contacted, at an address built from a checked owner, repository and branch, with the same 50 MB limit.</p></div>
+    <div class="card violet"><h2>Login protection</h2><p>Five wrong passwords lock that login for 10 minutes, so passwords can't be guessed by trying thousands.</p></div>
+  </div>
+  <svg viewBox="0 0 1136 196" width="1136" height="196" role="img" aria-label="Merkle path for one file">
+    <defs><marker id="m" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#64637a"/></marker></defs>
+    <g font-family="Segoe UI, Arial" font-size="15">
+      <rect x="40" y="128" width="190" height="48" rx="10" fill="#ece8fb" stroke="#5b3be0" stroke-width="2"/><text x="135" y="158" text-anchor="middle" font-weight="600">your file (shared)</text>
+      <rect x="40" y="18" width="190" height="48" rx="10" fill="none" stroke="#9c99b8"/><text x="135" y="48" text-anchor="middle" fill="#3e3d52">sibling hash 1</text>
+      <rect x="330" y="128" width="200" height="48" rx="10" fill="none" stroke="#9c99b8"/><text x="430" y="158" text-anchor="middle" fill="#3e3d52">hash(file, sibling 1)</text>
+      <rect x="330" y="18" width="200" height="48" rx="10" fill="none" stroke="#9c99b8"/><text x="430" y="48" text-anchor="middle" fill="#3e3d52">sibling hash 2</text>
+      <rect x="630" y="128" width="200" height="48" rx="10" fill="none" stroke="#9c99b8"/><text x="730" y="158" text-anchor="middle" fill="#3e3d52">hash(that, sibling 2)</text>
+      <rect x="930" y="128" width="190" height="48" rx="10" fill="#0d0d1a"/><text x="1025" y="158" text-anchor="middle" font-weight="600" fill="#f6f4ef">= registered digest?</text>
+      <g fill="none" stroke="#64637a" stroke-width="1.6">
+        <path d="M230 152 H326" marker-end="url(#m)"/><path d="M135 66 V92 H430 V124" marker-end="url(#m)"/>
+        <path d="M530 152 H626" marker-end="url(#m)"/><path d="M430 66 V82 H730 V124" marker-end="url(#m)"/>
+        <path d="M830 152 H926" marker-end="url(#m)"/>
+      </g>
+      <text x="880" y="44" fill="#64637a" font-size="14">The proof holds only hashes:</text>
+      <text x="880" y="64" fill="#64637a" font-size="14">the other files stay private.</text>
+    </g>
+  </svg>
+  <div class="foot"><span>CodeProof · Backend</span><span>16</span></div>
+</section>
+
+<!-- 17. Limitations -->
+<section class="slide">
+  <div class="head"><p class="eyebrow">16 · Limitations and next steps</p><h1>What the backend doesn't do yet</h1></div>
+  <div class="grid2">
+    <div class="card"><h2>Limitations</h2>
+      <ul class="clean">
+        <li>Function fingerprints simplify the paper's graph pipeline (Code Property Graph, Girvan–Newman, Weisfeiler–Lehman)</li>
+        <li>Ganache replaces the paper's PBFT consortium chain</li>
+        <li>Rewrites with the same logic in a new form are mostly missed, even with AI</li>
+        <li>A record proves who registered code and when, not legal ownership</li>
+      </ul>
+    </div>
+    <div class="card"><h2>Next steps</h2>
+      <ul class="clean">
+        <li>Try a model trained specifically for code-clone detection</li>
+        <li>Deploy the contract to the Sepolia test network</li>
+        <li>Private GitHub repositories, with the owner's permission</li>
+        <li>Production hosting: HTTPS and a real web server</li>
+      </ul>
+    </div>
+  </div>
+  <div class="foot"><span>CodeProof · Backend</span><span>17</span></div>
+</section>
+
+<!-- 17. Thanks -->
+<section class="slide dark" style="background: radial-gradient(circle at 76% 48%, #2a1f5c 0%, #0d0d1a 58%); justify-content: center; gap: 20px;">
+  <svg class="eclipse" viewBox="0 0 700 700" aria-hidden="true"><circle cx="350" cy="350" r="350" fill="url(#cor)"/><circle cx="350" cy="350" r="199" fill="none" stroke="#FFE7B0" stroke-width="4"/><circle cx="350" cy="350" r="196" fill="#0D0D1A"/></svg>
+  <p class="eyebrow">Team Eclipse</p>
+  <h1 style="font-size: 84px; letter-spacing: -2px; color: var(--paper);">Thank you</h1>
+  <p style="font-size: 30px; color: var(--gold);">Questions?</p>
+  <p class="mono" style="font-size: 17px;">Sinchana D · Sanidhya S · Mohan Shetty</p>
+  <p style="font-size: 15px; max-width: 640px;">Reference: Jin and Ling, "A Blockchain-Based Copyright Management Scheme for Open-Source Software and Hardware Designs", Tsinghua Science and Technology 30(3), 2025.</p>
+</section>
+
+</body>
+</html>

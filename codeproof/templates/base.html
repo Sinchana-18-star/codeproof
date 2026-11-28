@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <title>{% block title %}CodeProof{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <script src="{{ url_for('static', filename='js-flag.js') }}"></script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+  <header class="topbar">
+    <a class="brand" href="{{ url_for('web.index') }}"><span class="eclipse" aria-hidden="true"></span><span class="brand-text">CodeProof</span></a>
+    <nav>
+      <a href="{{ url_for('web.explorer') }}">Explorer</a>
+      <a href="{{ url_for('web.verify') }}">Verify</a>
+      {% if user %}
+        <span class="muted">{{ user.username }}</span>
+        <form method="post" action="{{ url_for('web.logout') }}">
+          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+          <button class="link">Log out</button>
+        </form>
+      {% else %}
+        <a href="{{ url_for('web.login') }}">Log in</a>
+        <a class="button small" href="{{ url_for('web.signup') }}">Sign up</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main>
+    {% for category, message in get_flashed_messages(with_categories=true) %}
+      <p class="notice {{ category }}" role="alert">{{ message }}</p>
+    {% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer>CodeProof · Team Eclipse</footer>
+  <script src="{{ url_for('static', filename='forms.js') }}"></script>
+  <script src="{{ url_for('static', filename='effects.js') }}"></script>
+  {% block scripts %}{% endblock %}
+</body>
+</html>

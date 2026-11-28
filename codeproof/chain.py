@@ -1,0 +1,333 @@
+"""Talks to the CodeProofRegistry contract with Web3.py.
+
+The server never holds a user's key. It builds each transaction's data, the user's
+MetaMask signs and sends it, and the server then checks the result on chain.
+
+Deploy with: python -m codeproof.deploy
+"""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from pathlib import Path
+from urllib.parse import urlparse
+
+from eth_abi import encode
+from web3 import Web3
+from web3.exceptions import TimeExhausted, TransactionNotFound, Web3Exception
+from web3.logs import DISCARD
+
+ROOT = Path(__file__).resolve().parent.parent
+CONTRACT_PATH = ROOT / "contracts" / "CodeProofRegistry.sol"
+SOLC_VERSION = "0.8.24"
+ZERO_ADDRESS = "0x0000000000000000000000000000000000000000"
+# A function only the current contract has, to spot a deployment of an older version.
+CURRENT_VERSION_MARKER = "reveal"
+# Ganache and Hardhat use these chain IDs. Test ETH is only handed out on them.
+LOCAL_CHAIN_IDS = {1337, 31337}
+TOP_UP_WEI = Web3.to_wei(10, "ether")
+LOW_BALANCE_WEI = Web3.to_wei(0.5, "ether")
+
+
+class ChainError(RuntimeError):
+    """The chain can't be used right now. The message is safe to show to the user."""
+
+
+class RegistrationError(ValueError):
+    """A transaction does not prove what it was submitted for."""
+
+
+@dataclass
+class OnChainRecord:
+    owner: str
+    registrant: str
+    timestamp: int
+    project_name: str
+
+
+def rpc_url() -> str:
+    return os.environ.get("CODEPROOF_RPC_URL", "http://127.0.0.1:8545")
+
+
+def deployment_path() -> Path:
+    return Path(os.environ.get("CODEPROOF_DEPLOYMENT", ROOT / "instance" / "deployment.json"))
+
+
+def digest_bytes(digest: str) -> bytes:
+    return bytes.fromhex(digest.removeprefix("0x"))
+
+
+def commitment_for(digest: str, owner: str, salt: bytes) -> str:
+    """The same value as the contract's commitmentFor, computed off chain."""
+    encoded = encode(
+        ["bytes32", "address", "bytes32"],
+        [digest_bytes(digest), Web3.to_checksum_address(owner), salt],
+    )
+    return Web3.keccak(encoded).hex().removeprefix("0x")
+
+
+def _is_local(url: str) -> bool:
+    return urlparse(url).hostname in {"127.0.0.1", "localhost", "::1"}
+
+
+class Registry:
+    def __init__(self, url: str | None = None, deployment: Path | None = None) -> None:
+        self.url = url or rpc_url()
+        self.w3 = Web3(Web3.HTTPProvider(self.url, request_kwargs={"timeout": 10}))
+        self._deployment = deployment or deployment_path()
+        self._contract = None
+        self._start_block = 0
+        # Hosted node URLs carry an API key, so messages show only the host, and the
+        # browser is given a separate public URL for adding the network to MetaMask.
+        self.display_url = self.url if _is_local(self.url) else f"{urlparse(self.url).scheme}://{urlparse(self.url).hostname}"
+        self.public_rpc_url = os.environ.get("CODEPROOF_PUBLIC_RPC_URL", self.url if _is_local(self.url) else "")
+        self.chain_name = os.environ.get("CODEPROOF_CHAIN_NAME", "CodeProof local chain")
+
+    def _unreachable(self) -> ChainError:
+        hint = " Is Ganache running?" if _is_local(self.url) else ""
+        return ChainError(f"Can't reach the blockchain at {self.display_url}.{hint}")
+
+    @property
+    def contract(self):
+        if self._contract is not None:
+            return self._contract
+        try:
+            info = json.loads(self._deployment.read_text(encoding="utf-8"))
+        except (OSError, ValueError) as error:
+            raise ChainError(
+                "The contract is not deployed yet. Run: python -m codeproof.deploy"
+            ) from error
+        if not any(item.get("name") == CURRENT_VERSION_MARKER for item in info["abi"]):
+            raise ChainError(
+                "An older version of the contract is deployed. Run: python -m codeproof.deploy"
+            )
+        try:
+            address = Web3.to_checksum_address(info["address"])
+            if not self.w3.eth.get_code(address):
+                raise ChainError(
+                    "The contract isn't on this chain, so the chain was probably reset. "
+                    "Run: python -m codeproof.deploy"
+                )
+        except ChainError:
+            raise
+        except Exception as error:
+            raise self._unreachable() from error
+        self._contract = self.w3.eth.contract(address=address, abi=info["abi"])
+        # Searching the event log from the deployment block, not block 0, keeps the
+        # explorer fast and within hosted nodes' search limits.
+        self._start_block = int(info.get("startBlock", 0))
+        return self._contract
+
+    def _wallet_request(self, function: str, args: list) -> dict:
+        """What the browser needs to ask MetaMask to send a call to the contract."""
+        contract = self.contract
+        try:
+            chain_id = self.w3.eth.chain_id
+        except Exception as error:
+            raise self._unreachable() from error
+        return {
+            "to": contract.address,
+            "data": contract.encode_abi(function, args=args),
+            "chainId": chain_id,
+            "rpcUrl": self.public_rpc_url,
+            "chainName": self.chain_name,
+        }
+
+    def top_up_if_local(self, wallet: str) -> bool:
+        """On a local test chain, sends a wallet test ETH from the node's unlocked account,
+        so a brand-new MetaMask wallet can pay for gas. Does nothing on any other chain."""
+        try:
+            if self.w3.eth.chain_id not in LOCAL_CHAIN_IDS or not self.w3.eth.accounts:
+                return False
+            if self.w3.eth.get_balance(wallet) >= LOW_BALANCE_WEI:
+                return False
+            tx_hash = self.w3.eth.send_transaction(
+                {"from": self.w3.eth.accounts[0], "to": wallet, "value": TOP_UP_WEI}
+            )
+            self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=30)
+            return True
+        except Exception as error:
+            raise self._unreachable() from error
+
+    def commit_request(self, commitment: str) -> dict:
+        return self._wallet_request("commit", [digest_bytes(commitment)])
+
+    def reveal_request(self, digest: str, salt: bytes, project_name: str) -> dict:
+        return self._wallet_request("reveal", [digest_bytes(digest), salt, project_name])
+
+    def transfer_request(self, digest: str, new_owner: str) -> dict:
+        return self._wallet_request(
+            "transferOwnership", [digest_bytes(digest), Web3.to_checksum_address(new_owner)]
+        )
+
+    def get_record(self, digest: str) -> OnChainRecord | None:
+        contract = self.contract
+        try:
+            owner, registrant, timestamp, name = contract.functions.getRecord(digest_bytes(digest)).call()
+        except Exception as error:
+            raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
+        if registrant == ZERO_ADDRESS:
+            return None
+        return OnChainRecord(owner, registrant, timestamp, name)
+
+    def registrations(self, limit: int = 100) -> list[dict]:
+        """Every registered project, newest first, read from the contract's event log.
+
+        A digest can have more than one ProjectRegistered event when an earlier
+        commitment replaced a front-runner, so each digest's latest event is used, and
+        the current owner comes from the contract, which already reflects transfers.
+        """
+        contract = self.contract
+        try:
+            events = contract.events.ProjectRegistered().get_logs(from_block=self._start_block)
+            latest: dict[bytes, object] = {}
+            for event in events:
+                latest[bytes(event["args"]["digest"])] = event
+            rows = []
+            for digest, event in sorted(
+                latest.items(), key=lambda item: item[1]["blockNumber"], reverse=True,
+            )[:limit]:
+                record = self.get_record(digest.hex())
+                if record is None:
+                    continue
+                rows.append({
+                    "digest": digest.hex(),
+                    "project_name": record.project_name,
+                    "owner": record.owner,
+                    "registrant": record.registrant,
+                    "timestamp": record.timestamp,
+                    "block_number": event["blockNumber"],
+                    "tx_hash": event["transactionHash"].to_0x_hex(),
+                })
+            return rows
+        except ChainError:
+            raise
+        except Exception as error:
+            raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
+
+    def _events(self, tx_hash: str, event_name: str) -> tuple[dict, list]:
+        """The successful receipt of a transaction to our contract, and its events."""
+        contract = self.contract
+        try:
+            receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
+        except TimeExhausted as error:
+            raise ChainError("The transaction hasn't been mined yet. Try again shortly.") from error
+        except (TransactionNotFound, ValueError) as error:
+            raise RegistrationError("That transaction was not found.") from error
+        except Web3Exception as error:
+            raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
+        except OSError as error:
+            raise self._unreachable() from error
+
+        if receipt["status"] != 1:
+            raise RegistrationError("The transaction failed on chain.")
+        if receipt["to"] != contract.address:
+            raise RegistrationError("That transaction was not sent to the CodeProof contract.")
+        event = getattr(contract.events, event_name)()
+        return receipt, event.process_receipt(receipt, errors=DISCARD)
+
+    def confirm_commit(self, tx_hash: str, commitment: str) -> dict:
+        """Checks that a transaction stored this commitment, and who sent it."""
+        receipt, events = self._events(tx_hash, "Committed")
+        wanted = digest_bytes(commitment)
+        for event in events:
+            if bytes(event["args"]["commitment"]) == wanted:
+                return {"sender": event["args"]["sender"], "block_number": receipt["blockNumber"]}
+        raise RegistrationError("That transaction did not make this commitment.")
+
+    def confirm_registration(self, tx_hash: str, digest: str) -> dict:
+        """Checks that a transaction really registered this digest."""
+        receipt, events = self._events(tx_hash, "ProjectRegistered")
+        wanted = digest_bytes(digest)
+        for event in events:
+            if bytes(event["args"]["digest"]) == wanted:
+                return {
+                    "owner": event["args"]["owner"],
+                    "timestamp": event["args"]["committedAt"],
+                    "project_name": event["args"]["projectName"],
+                    "tx_hash": receipt["transactionHash"].to_0x_hex(),
+                    "block_number": receipt["blockNumber"],
+                    "chain_id": self.w3.eth.chain_id,
+                }
+        raise RegistrationError("That transaction did not register this project.")
+
+    def confirm_transfer(self, tx_hash: str, digest: str) -> dict:
+        """Checks that a transaction transferred this digest, and to whom."""
+        _, events = self._events(tx_hash, "OwnershipTransferred")
+        wanted = digest_bytes(digest)
+        for event in events:
+            if bytes(event["args"]["digest"]) == wanted:
+                return {"from": event["args"]["from"], "to": event["args"]["to"]}
+        raise RegistrationError("That transaction did not transfer this project.")
+
+
+def compile_contract() -> dict:
+    import solcx
+
+    if SOLC_VERSION not in [str(version) for version in solcx.get_installed_solc_versions()]:
+        solcx.install_solc(SOLC_VERSION)
+    compiled = solcx.compile_files(
+        [str(CONTRACT_PATH)],
+        output_values=["abi", "bin"],
+        solc_version=SOLC_VERSION,
+        optimize=True,
+        # Ganache doesn't support the opcodes that newer EVM targets produce.
+        evm_version="paris",
+    )
+    return next(value for key, value in compiled.items() if key.endswith(":CodeProofRegistry"))
+
+
+def deploy(url: str | None = None, deployment: Path | None = None, private_key: str | None = None) -> str:
+    """Deploys the contract and records its address, ABI and block.
+
+    With a private key (CODEPROOF_DEPLOYER_KEY), the transaction is signed locally, which
+    is how it works on Sepolia. Without one, the node's first unlocked account is used,
+    which only local chains such as Ganache have.
+    """
+    url = url or rpc_url()
+    deployment = deployment or deployment_path()
+    private_key = private_key or os.environ.get("CODEPROOF_DEPLOYER_KEY")
+    w3 = Web3(Web3.HTTPProvider(url, request_kwargs={"timeout": 30}))
+    shown = url if _is_local(url) else f"{urlparse(url).scheme}://{urlparse(url).hostname}"
+    if not w3.is_connected():
+        raise ChainError(f"Can't reach the blockchain at {shown}.")
+
+    compiled = compile_contract()
+    contract = w3.eth.contract(abi=compiled["abi"], bytecode=compiled["bin"])
+    if private_key:
+        account = w3.eth.account.from_key(private_key)
+        if w3.eth.get_balance(account.address) == 0:
+            raise ChainError(
+                f"The deploying wallet {account.address} has no ETH on this network. "
+                "On Sepolia, get free test ETH from a faucet first."
+            )
+        transaction = contract.constructor().build_transaction({
+            "from": account.address,
+            "nonce": w3.eth.get_transaction_count(account.address),
+        })
+        signed = account.sign_transaction(transaction)
+        tx_hash = w3.eth.send_raw_transaction(signed.raw_transaction)
+    else:
+        if not w3.eth.accounts:
+            raise ChainError(
+                "This node has no unlocked account. To deploy to a public network, "
+                "set CODEPROOF_DEPLOYER_KEY to the deploying wallet's private key."
+            )
+        tx_hash = contract.constructor().transact({"from": w3.eth.accounts[0]})
+    # Public networks take a few blocks; Ganache mines at once.
+    receipt = w3.eth.wait_for_transaction_receipt(tx_hash, timeout=300)
+    if receipt["status"] != 1:
+        raise ChainError("Deploying the contract failed.")
+
+    deployment.parent.mkdir(parents=True, exist_ok=True)
+    deployment.write_text(
+        json.dumps({
+            "address": receipt["contractAddress"],
+            "chainId": w3.eth.chain_id,
+            "startBlock": receipt["blockNumber"],
+            "abi": compiled["abi"],
+        }, indent=2),
+        encoding="utf-8",
+    )
+    return receipt["contractAddress"]
