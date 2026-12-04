@@ -1,6 +1,5 @@
-// Motion for the royal theme: reveal on scroll, 3D tilt that follows the pointer, and
-// a count-up for the similarity score. Everything stays still for people who ask their
-// system for reduced motion.
+// Subtle reveal on scroll and count-up for numeric metrics.
+// Respects prefers-reduced-motion.
 (function () {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -14,29 +13,10 @@
         entry.target.classList.add("in");
         observer.unobserve(entry.target);
       });
-    }, { threshold: 0.12 });
+    }, { threshold: 0.08 });
     revealed.forEach((element, index) => {
-      element.style.setProperty("--delay", `${Math.min(index, 6) * 80}ms`);
+      element.style.setProperty("--delay", `${Math.min(index, 5) * 60}ms`);
       observer.observe(element);
-    });
-  }
-
-  if (!reduce && window.matchMedia("(hover: hover)").matches) {
-    document.querySelectorAll(".tilt").forEach((card) => {
-      const strength = Number(card.dataset.tilt || 7);
-      card.addEventListener("pointermove", (event) => {
-        const box = card.getBoundingClientRect();
-        const x = (event.clientX - box.left) / box.width;
-        const y = (event.clientY - box.top) / box.height;
-        card.style.setProperty("--ry", `${(x - 0.5) * strength}deg`);
-        card.style.setProperty("--rx", `${(0.5 - y) * strength}deg`);
-        card.style.setProperty("--mx", `${x * 100}%`);
-        card.style.setProperty("--my", `${y * 100}%`);
-      });
-      card.addEventListener("pointerleave", () => {
-        card.style.setProperty("--rx", "0deg");
-        card.style.setProperty("--ry", "0deg");
-      });
     });
   }
 
@@ -45,7 +25,7 @@
     const suffix = element.dataset.suffix ?? "%";
     if (reduce || !target) return;
     const started = performance.now();
-    const duration = 1400;
+    const duration = 900;
     const step = (now) => {
       const progress = Math.min(1, (now - started) / duration);
       const eased = 1 - Math.pow(1 - progress, 3);
