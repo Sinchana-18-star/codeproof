@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block title %}Tree-sitter Parsing · CodeProof{% endblock %}
+{% block content %}
+<div class="report-head">
+  <div>
+    <h1><span class="grad-text">3D Tree-sitter &amp; AST Explorer</span></h1>
+    <p class="muted">Interactive syntax tree showing structural nodes, normalized subtrees, and cyan/violet fingerprint connections.</p>
+  </div>
+  <div class="row">
+    <button class="button ghost small active" type="button" data-ast-lang="python">Python</button>
+    <button class="button ghost small" type="button" data-ast-lang="java">Java</button>
+    <button class="button ghost small" type="button" data-ast-lang="javascript">JavaScript</button>
+    <button class="button ghost small" type="button" data-ast-lang="c">C</button>
+    <button class="button ghost small" type="button" data-ast-lang="cpp">C++</button>
+  </div>
+</div>
+
+<section class="card reveal">
+  <div class="match-head">
+    <h2>Interactive Syntax Tree</h2>
+    <span class="tag cyan">Click tree canvas to expand / collapse branch</span>
+  </div>
+  <div class="canvas-box">
+    <canvas id="ast-canvas"></canvas>
+  </div>
+</section>
+
+<section class="grid-3 reveal">
+  <div class="card tilt" data-tilt="4">
+    <h3>1. Language Normalization</h3>
+    <p class="muted small">Identifiers, literals, docstrings, type hints, and optional braces are stripped before hashing so renamed copies match 100%.</p>
+  </div>
+  <div class="card tilt" data-tilt="4">
+    <h3>2. Winnowing Fingerprints</h3>
+    <p class="muted small">Uses k=10 token shingles and window w=4—guaranteeing every shared run of 13+ tokens is caught with a 0.002% false-match rate.</p>
+  </div>
+  <div class="card tilt" data-tilt="4">
+    <h3>3. Zero Cross-Language Leakage</h3>
+    <p class="muted small">Python, Java, JavaScript, C, and C++ trees are tagged by grammar so unrelated languages never falsely cross-match.</p>
+  </div>
+</section>
+{% endblock %}

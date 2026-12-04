@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block title %}Commit-Reveal · CodeProof{% endblock %}
+{% block content %}
+<div class="report-head">
+  <div>
+    <h1><span class="grad-text">Commit-Reveal Verification Timeline</span></h1>
+    <p class="muted">Front-running-proof two-step blockchain registration on <code>CodeProofRegistry</code>.</p>
+  </div>
+  {% if deployment.address %}
+  <span class="tag good">Contract: {{ deployment.address | short }}</span>
+  {% else %}
+  <span class="tag">Local / Pending Deployment</span>
+  {% endif %}
+</div>
+
+<section class="timeline reveal">
+  <div class="tl-step done">
+    <span class="tl-num">01</span>
+    <h3>Submission Hash</h3>
+    <p class="muted small">Compute SHA-256 Merkle root digest locally in memory.</p>
+    <span class="tag good">Sealed Off-Chain</span>
+  </div>
+  <div class="tl-step {{ 'done' if latest and latest.commit_tx else 'active' }}">
+    <span class="tl-num">02</span>
+    <h3>Commit Status</h3>
+    <p class="muted small">Send <code>keccak256(digest, wallet, salt)</code> to mempool.</p>
+    <span class="tag {{ 'good' if latest and latest.commit_tx else 'cyan' }}">
+      {{ 'Committed' if latest and latest.commit_tx else 'Ready' }}
+    </span>
+  </div>
+  <div class="tl-step {{ 'done' if latest and latest.tx_hash else 'active' }}">
+    <span class="tl-num">03</span>
+    <h3>Reveal Status</h3>
+    <p class="muted small">In a later block, call <code>reveal(digest, salt, name)</code>.</p>
+    <span class="tag {{ 'good' if latest and latest.tx_hash else 'cyan' }}">
+      {{ 'Revealed' if latest and latest.tx_hash else 'Awaiting Next Block' }}
+    </span>
+  </div>
+  <div class="tl-step {{ 'done' if latest and latest.tx_hash else '' }}">
+    <span class="tl-num">04</span>
+    <h3>Verification Result</h3>
+    <p class="muted small">Ownership dated from original <code>committedAt</code> block.</p>
+    <span class="tag {{ 'good' if latest and latest.tx_hash else '' }}">
+      {{ 'Verified On-Chain' if latest and latest.tx_hash else 'Pending' }}
+    </span>
+  </div>
+</section>
+
+<section class="card tilt reveal" data-tilt="3">
+  <div class="match-head">
+    <h2>{% if latest %}Latest Project Record: {{ latest.name }}{% else %}Why Commit-Reveal Prevents Front-Running{% endif %}</h2>
+    <span class="tag cyan">Chain ID: {{ deployment.chain_id or '11155111' }}</span>
+  </div>
+  {% if latest %}
+  <dl class="facts">
+    <div class="wide"><dt>Original Submission Hash (Merkle Root)</dt><dd><code>{{ latest.digest }}</code></dd></div>
+    <div><dt>Submission Timestamp</dt><dd>{{ latest.created_at }}</dd></div>
+    <div><dt>Commit Transaction</dt><dd><code>{{ latest.commit_tx or 'Not committed yet' }}</code></dd></div>
+    <div><dt>Reveal Transaction</dt><dd><code>{{ latest.tx_hash or 'Not revealed yet' }}</code></dd></div>
+    <div><dt>Block Number</dt><dd>{{ latest.block_number or '—' }}</dd></div>
+  </dl>
+  <p class="row"><a class="button ghost" href="{{ url_for('web.project_report', project_id=latest.id) }}">Open Full Report</a></p>
+  {% else %}
+  <p class="muted">A single-step <code>register(digest)</code> transaction exposes the digest in the public mempool before mining, allowing a copier to outbid gas fees. CodeProof seals the digest inside <code>keccak256(digest, msg.sender, salt)</code> first so copying it is useless—and an earlier commitment always beats a front-runner.</p>
+  <div class="row">
+    <a class="button glow-btn" href="{{ url_for('web.analysis') }}">Check &amp; Register a Project</a>
+    <a class="button ghost" href="{{ url_for('web.explorer') }}">Open Blockchain Records</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}

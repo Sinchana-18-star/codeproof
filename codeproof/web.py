@@ -693,3 +693,90 @@ def certificate(digest: str):
         "certificate.html", digest=digest, record=record, transaction=transaction,
         verify_url=verify_url, qr=Markup(qr),
     )
+
+
+def _deployment_summary() -> dict:
+    """Public deployment metadata (address, chainId, startBlock) without exposing secrets."""
+    path = registry()._deployment
+    try:
+        info = json.loads(path.read_text(encoding="utf-8"))
+        return {
+            "address": info.get("address", ""),
+            "chain_id": info.get("chainId", ""),
+            "start_block": info.get("startBlock", 0),
+        }
+    except (OSError, ValueError):
+        return {"address": "", "chain_id": "", "start_block": 0}
+
+
+@bp.get("/analysis")
+def analysis():
+    projects = []
+    if g.user:
+        rows = get_db().execute(
+            "SELECT id, name, digest, created_at, tx_hash, report FROM projects "
+            "WHERE user_id = ? ORDER BY id DESC LIMIT 5", (g.user["id"],),
+        ).fetchall()
+        projects = [{**row, "report": json.loads(row["report"])} for row in map(dict, rows)]
+    return render_template("analysis.html", projects=projects, stats=site_stats())
+
+
+@bp.get("/ast")
+def ast_view():
+    return render_template("ast.html")
+
+
+@bp.get("/commit-reveal")
+def commit_reveal_view():
+    latest = None
+    if g.user:
+        row = get_db().execute(
+            "SELECT id, name, digest, created_at, wallet, commit_tx, tx_hash, block_number, registered_at "
+            "FROM projects WHERE user_id = ? ORDER BY id DESC LIMIT 1", (g.user["id"],),
+        ).fetchone()
+        if row:
+            latest = dict(row)
+    return render_template("commit_reveal.html", latest=latest, deployment=_deployment_summary())
+
+
+@bp.get("/ownership")
+def ownership_view():
+    rows, chain_error = [], None
+    try:
+        rows = registry().registrations(limit=25)
+    except ChainError as error:
+        chain_error = str(error)
+    transfers = [r for r in rows if r["owner"] != r["registrant"]]
+    return render_template("ownership.html", rows=rows, transfers=transfers, chain_error=chain_error)
+
+
+@bp.get("/models")
+def models_view():
+    ai_flag = os.environ.get("CODEPROOF_AI", "on").lower()
+    return render_template("models.html", ai_enabled=ai_flag != "off")
+
+
+@bp.get("/reports")
+def reports_view():
+    projects = []
+    if g.user:
+        rows = get_db().execute(
+            "SELECT id, name, digest, file_count, created_at, tx_hash, report FROM projects "
+            "WHERE user_id = ? ORDER BY id DESC", (g.user["id"],),
+        ).fetchall()
+        projects = [{**row, "report": json.loads(row["report"])} for row in map(dict, rows)]
+    return render_template("reports.html", projects=projects, stats=site_stats())
+
+
+@bp.get("/settings")
+def settings_view():
+    reg = registry()
+    return render_template(
+        "settings.html",
+        deployment=_deployment_summary(),
+        chain_name=reg.chain_name,
+        display_url=reg.display_url,
+        public_rpc_url=reg.public_rpc_url,
+        ai_enabled=os.environ.get("CODEPROOF_AI", "on").lower() != "off",
+        public_url=os.environ.get("CODEPROOF_PUBLIC_URL", request.url_root.rstrip("/")),
+    )

@@ -19,8 +19,11 @@
 <button class="button ghost no-print" data-print>Download report (PDF)</button>
 </div>
 
-<section class="result tilt reveal {{ 'high' if report.highest >= warning_level }}" data-tilt="6">
-  <strong data-count="{{ (report.highest * 100) | round | int }}">{{ report.highest | percent }}</strong>
+<section class="result tilt reveal {{ 'high' if report.highest >= warning_level }}" data-tilt="5">
+  <div class="ring-gauge">
+    <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="{{ (report.highest * 100) | round | int }}"/></svg>
+    <div class="ring-label"><strong data-count="{{ (report.highest * 100) | round | int }}">{{ report.highest | percent }}</strong></div>
+  </div>
   <div>
     <p>of your code matches {% if report.matches %}{{ report.matches[0].name }}{% else %}registered projects{% endif %}</p>
     {% if report.highest >= warning_level %}

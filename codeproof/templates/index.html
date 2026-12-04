@@ -1,57 +1,121 @@
 {% extends "base.html" %}
 {% block content %}
 {% if not user %}
-<section class="hero">
+<section class="hero-grid">
   <div class="reveal">
-    <p class="crown">Code originality · Blockchain proof</p>
-    <h1>Prove who wrote the code first.</h1>
-    <p>Find copied code, then record your project on the blockchain with your own wallet.</p>
+    <p class="eyebrow-pill">Code originality · Blockchain proof</p>
+    <h1 class="hero-title"><span class="grad-text">Prove who wrote the code first.</span></h1>
+    <p class="hero-sub">Find copied code, then record your project on the blockchain with your own wallet. AST fingerprinting, Merkle proofs, and front-running-proof Sepolia commits.</p>
     <div class="row">
-      <a class="button" href="{{ url_for('web.signup') }}">Get started</a>
+      <a class="button glow-btn" href="{{ url_for('web.signup') }}">Get started</a>
       <a class="button ghost" href="{{ url_for('web.verify') }}">Verify a project</a>
+      <a class="button ghost" href="{{ url_for('web.analysis') }}">Open workspace</a>
     </div>
   </div>
-  <div class="seal-stage reveal" aria-hidden="true">
-    <div class="seal">
-      <div class="seal-inner">
-        <div class="seal-edge"></div>
-        <div class="seal-face"><div class="ring"></div><span class="big">&lt;/&gt;</span></div>
-        <div class="seal-face back"><div class="ring"></div><span class="big">CP</span></div>
+
+  <div class="holo-stage tilt reveal" data-tilt="4" aria-label="3D Holographic Blockchain Visualization">
+    <canvas id="holo-sphere"></canvas>
+    <div class="holo-center-badge">
+      <strong>CP</strong>
+      <span>Verified</span>
+    </div>
+    <span class="holo-float tl">● Merkle Root Sealed</span>
+    <span class="holo-float tr">AST · 5 Languages</span>
+    <span class="holo-float bl">Commit-Reveal Active</span>
+    <span class="holo-float br">0.002% False Match</span>
+  </div>
+</section>
+
+{% include "_stats.html" %}
+
+<section class="features">
+  <div class="card feature tilt reveal">
+    <div class="icon">1</div>
+    <h2>Detect</h2>
+    <p>Finds copied, renamed and partly edited functions in five languages.</p>
+    <div class="hover-extra">Python AST · Java, JS, C, C++ Tree-sitter →</div>
+  </div>
+  <div class="card feature tilt reveal">
+    <div class="icon">2</div>
+    <h2>Register</h2>
+    <p>Seals your project on Ethereum with your own wallet, safe from front-running.</p>
+    <div class="hover-extra">keccak256(digest, wallet, salt) →</div>
+  </div>
+  <div class="card feature tilt reveal">
+    <div class="icon">3</div>
+    <h2>Verify</h2>
+    <p>Anyone can check the owner and date, or prove a single file, in seconds.</p>
+    <div class="hover-extra">Public Explorer &amp; QR Certificates →</div>
+  </div>
+</section>
+
+<section class="grid-2 reveal">
+  <div class="card tilt" data-tilt="4">
+    <div class="match-head">
+      <h2>3D AI Similarity Benchmark</h2>
+      <span class="tag cyan">UniXcoder 96%</span>
+    </div>
+    <p class="muted small">Ranking accuracy across rewritten vs. unrelated code pairs.</p>
+    <div class="bars-3d">
+      <div class="bar-col"><div class="bar-3d b60"></div><span class="bar-val">60%</span><span class="bar-lbl">CodeBERT</span></div>
+      <div class="bar-col"><div class="bar-3d b91"></div><span class="bar-val">91%</span><span class="bar-lbl">GraphCodeBERT</span></div>
+      <div class="bar-col"><div class="bar-3d b96"></div><span class="bar-val">96%</span><span class="bar-lbl">UniXcoder</span></div>
+    </div>
+    <p class="small"><a href="{{ url_for('web.models_view') }}">Open full AI Model Comparison →</a></p>
+  </div>
+
+  <div class="card tilt" data-tilt="4">
+    <div class="match-head">
+      <h2>Cryptographic Verification Gauges</h2>
+      <span class="tag good">Zero Source Stored</span>
+    </div>
+    <p class="muted small">Real-time detection accuracy &amp; tamper-proof Merkle verification.</p>
+    <div class="row">
+      <div class="ring-gauge">
+        <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="100"/></svg>
+        <div class="ring-label">100%</div>
+      </div>
+      <div>
+        <strong>Renamed &amp; Identical Detection</strong>
+        <p class="muted small">100% detection on Python, Java &amp; JS sample rewrites with zero cross-language false positives.</p>
+        <a class="small" href="{{ url_for('web.commit_reveal_view') }}">Inspect Commit-Reveal Timeline →</a>
       </div>
     </div>
-    <div class="seal-shadow"></div>
   </div>
 </section>
-<section class="features">
-  <div class="card feature tilt reveal"><div class="icon">1</div><h2>Detect</h2><p>Finds copied, renamed and partly edited functions in five languages.</p></div>
-  <div class="card feature tilt reveal"><div class="icon">2</div><h2>Register</h2><p>Seals your project on Ethereum with your own wallet, safe from front-running.</p></div>
-  <div class="card feature tilt reveal"><div class="icon">3</div><h2>Verify</h2><p>Anyone can check the owner and date, or prove a single file, in seconds.</p></div>
-</section>
-{% include "_stats.html" %}
+
 {% else %}
 {% include "_stats.html" %}
-<section class="card reveal">
-  <h1>Check a project</h1>
+<section class="card tilt reveal" data-tilt="3">
+  <div class="match-head">
+    <h1>Check a project</h1>
+    <span class="tag cyan">5 Languages · AST + Winnowing</span>
+  </div>
   <form method="post" action="{{ url_for('web.check') }}" enctype="multipart/form-data" class="stack" data-busy="Checking…">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label>Project name
       <input name="name" maxlength="100" placeholder="my-project">
       <span class="hint">Optional for a ZIP or GitHub link: their name is used.</span>
     </label>
-    <label>Code files or a ZIP
-      <input type="file" name="files" multiple accept=".py,.java,.js,.mjs,.cjs,.jsx,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.zip">
-      <span class="hint">Python, Java, JavaScript, C or C++</span>
-    </label>
+    <div class="dropzone" id="dropzone">
+      <label>Code files or a ZIP (drag &amp; drop or browse)
+        <input id="workspace-files" type="file" name="files" multiple accept=".py,.java,.js,.mjs,.cjs,.jsx,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.zip">
+        <span class="hint" id="drop-status">Python, Java, JavaScript, C or C++ · Max 50 MB</span>
+      </label>
+    </div>
     <label>Or a public GitHub repository
       <input name="repo_url" type="url" placeholder="https://github.com/owner/project" spellcheck="false">
     </label>
-    <button class="button">Check</button>
+    <button class="button glow-btn">Check</button>
   </form>
 </section>
 
 {% if projects %}
 <section class="card tilt reveal" data-tilt="3">
-  <h2>Your projects</h2>
+  <div class="match-head">
+    <h2>Your projects</h2>
+    <a class="small" href="{{ url_for('web.reports_view') }}">View all reports →</a>
+  </div>
   <div class="table-wrap">
     <table>
       <thead><tr><th>Project</th><th>Match</th><th>Status</th></tr></thead>

@@ -9,30 +9,108 @@
   <script src="{{ url_for('static', filename='js-flag.js') }}"></script>
 </head>
 <body class="{% block body_class %}{% endblock %}">
-  <header class="topbar">
-    <a class="brand" href="{{ url_for('web.index') }}"><span class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg></span><span class="brand-text">CodeProof</span></a>
-    <nav>
-      <a href="{{ url_for('web.explorer') }}">Explorer</a>
-      <a href="{{ url_for('web.verify') }}">Verify</a>
-      {% if user %}
-        <span class="muted">{{ user.username }}</span>
-        <form method="post" action="{{ url_for('web.logout') }}">
-          <input type="hidden" name="csrf" value="{{ csrf_token() }}">
-          <button class="link">Log out</button>
-        </form>
-      {% else %}
-        <a href="{{ url_for('web.login') }}">Log in</a>
-        <a class="button small" href="{{ url_for('web.signup') }}">Sign up</a>
-      {% endif %}
-    </nav>
-  </header>
-  <main>
-    {% for category, message in get_flashed_messages(with_categories=true) %}
-      <p class="notice {{ category }}" role="alert">{{ message }}</p>
-    {% endfor %}
-    {% block content %}{% endblock %}
-  </main>
-  <footer>CodeProof · Team Eclipse</footer>
+  <canvas id="bg-particles" aria-hidden="true"></canvas>
+  <svg width="0" height="0" aria-hidden="true">
+    <defs>
+      <linearGradient id="holoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+        <stop offset="0%" stop-color="#22D3EE"/>
+        <stop offset="55%" stop-color="#398BFF"/>
+        <stop offset="100%" stop-color="#7957FF"/>
+      </linearGradient>
+    </defs>
+  </svg>
+
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Primary navigation">
+      <a class="sidebar-brand" href="{{ url_for('web.index') }}">
+        <span class="brand-orb" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+        </span>
+        <span>
+          <span class="brand-name">CodeProof</span>
+          <span class="brand-sub">AI · Web3 Security</span>
+        </span>
+      </a>
+
+      {% set ep = request.endpoint %}
+      <nav class="side-nav">
+        <a class="side-link {{ 'active' if ep == 'web.index' }}" href="{{ url_for('web.index') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+          Overview
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.analysis' }}" href="{{ url_for('web.analysis') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+          Code Analysis
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.ast_view' }}" href="{{ url_for('web.ast_view') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="5" r="2.5"/><circle cx="6" cy="18" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M12 7.5V12m0 0-6 3.5m6-3.5 6 3.5"/></svg>
+          Tree-sitter Parsing
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.commit_reveal_view' }}" href="{{ url_for('web.commit_reveal_view') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+          Commit-Reveal
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.ownership_view' }}" href="{{ url_for('web.ownership_view') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 3h5v5"/><path d="M8 3H3v5"/><path d="M21 3l-7 7"/><path d="M3 21l7-7"/><path d="M16 21h5v-5"/><path d="M8 21H3v-5"/></svg>
+          Ownership Transfer
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.models_view' }}" href="{{ url_for('web.models_view') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 14l4-4 4 3 5-6"/></svg>
+          AI Model Comparison
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.explorer' }}" href="{{ url_for('web.explorer') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4 3 9 3s9-1.34 9-3"/></svg>
+          Blockchain Records
+        </a>
+        <a class="side-link {{ 'active' if ep in ('web.reports_view', 'web.project_report') }}" href="{{ url_for('web.reports_view') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          Reports
+        </a>
+        <a class="side-link {{ 'active' if ep == 'web.settings_view' }}" href="{{ url_for('web.settings_view') }}">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          Settings
+        </a>
+      </nav>
+
+      <div class="sidebar-foot">
+        <div><span class="status-dot"></span><strong>Sepolia Registry Live</strong></div>
+        <div class="muted small">Zero-storage AST + Merkle proofs</div>
+      </div>
+    </aside>
+
+    <div class="main-wrap">
+      <header class="topbar">
+        <div class="topbar-left">
+          <button class="menu-toggle" id="sidebar-toggle" type="button" aria-label="Toggle navigation">☰</button>
+          <span class="topbar-pill"><span class="status-dot"></span>On-Chain Proof Engine</span>
+        </div>
+        <nav>
+          <a href="{{ url_for('web.explorer') }}">Explorer</a>
+          <a href="{{ url_for('web.verify') }}">Verify</a>
+          {% if user %}
+            <span class="user-chip">{{ user.username }}</span>
+            <form method="post" action="{{ url_for('web.logout') }}">
+              <input type="hidden" name="csrf" value="{{ csrf_token() }}">
+              <button class="link">Log out</button>
+            </form>
+          {% else %}
+            <a href="{{ url_for('web.login') }}">Log in</a>
+            <a class="button small" href="{{ url_for('web.signup') }}">Sign up</a>
+          {% endif %}
+        </nav>
+      </header>
+
+      <main>
+        {% for category, message in get_flashed_messages(with_categories=true) %}
+          <p class="notice {{ category }}" role="alert">{{ message }}</p>
+        {% endfor %}
+        {% block content %}{% endblock %}
+      </main>
+
+      <footer>CodeProof · Team Eclipse · AI Originality &amp; Ethereum Copyright Registry</footer>
+    </div>
+  </div>
+
   <script src="{{ url_for('static', filename='forms.js') }}"></script>
   <script src="{{ url_for('static', filename='effects.js') }}"></script>
   {% block scripts %}{% endblock %}

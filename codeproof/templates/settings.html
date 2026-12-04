@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Settings · CodeProof{% endblock %}
+{% block content %}
+<div class="report-head">
+  <div>
+    <h1><span class="grad-text">Node &amp; Security Settings</span></h1>
+    <p class="muted">Live blockchain network, smart contract deployment, and application security controls.</p>
+  </div>
+  <span class="tag good">CSP &amp; CSRF Enforced</span>
+</div>
+
+<section class="grid-2">
+  <div class="card tilt reveal" data-tilt="3">
+    <div class="match-head">
+      <h2>Blockchain Configuration</h2>
+      <span class="tag cyan">{{ chain_name }}</span>
+    </div>
+    <dl class="facts">
+      <div class="wide"><dt>Deployed Contract Address</dt><dd><code>{{ deployment.address or 'Not deployed' }}</code></dd></div>
+      <div><dt>Chain ID</dt><dd>{{ deployment.chain_id or '—' }}</dd></div>
+      <div><dt>Start Block</dt><dd>{{ deployment.start_block or '—' }}</dd></div>
+      <div class="wide"><dt>Server RPC Host</dt><dd><code>{{ display_url }}</code></dd></div>
+      <div class="wide"><dt>Public MetaMask RPC</dt><dd><code>{{ public_rpc_url or 'Local' }}</code></dd></div>
+    </dl>
+  </div>
+
+  <div class="card tilt reveal" data-tilt="3">
+    <div class="match-head">
+      <h2>Runtime &amp; Security Controls</h2>
+      <span class="tag good">Hardened</span>
+    </div>
+    <ul class="proofs">
+      <li><span>AI Embedding Check</span><span class="tag {{ 'good' if ai_enabled else '' }}">{{ 'Enabled' if ai_enabled else 'Off (Free Tier)' }}</span></li>
+      <li><span>Content-Security-Policy</span><span class="tag good">default-src 'self'</span></li>
+      <li><span>Login Brute-Force Lockout</span><span class="tag good">5 attempts / 10m</span></li>
+      <li><span>Source Code Storage</span><span class="tag good">Never Stored</span></li>
+      <li><span>Public URL</span><code>{{ public_url }}</code></li>
+    </ul>
+  </div>
+</section>
+{% endblock %}

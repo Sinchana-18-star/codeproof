@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Reports · CodeProof{% endblock %}
+{% block content %}
+<div class="report-head">
+  <div>
+    <h1><span class="grad-text">Originality &amp; Similarity Reports</span></h1>
+    <p class="muted">Inspect function-level matches, export printable PDFs, and manage blockchain registrations.</p>
+  </div>
+  <a class="button glow-btn" href="{{ url_for('web.analysis') }}">New Code Check</a>
+</div>
+
+{% include "_stats.html" %}
+
+<section class="card tilt reveal" data-tilt="3">
+  {% if user and projects %}
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Project</th><th>Files</th><th>Match</th><th>Checked</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for project in projects %}
+        <tr>
+          <td><a href="{{ url_for('web.project_report', project_id=project.id) }}"><b>{{ project.name }}</b></a></td>
+          <td>{{ project.file_count }}</td>
+          <td>{{ project.report.highest | percent }}</td>
+          <td>{{ project.created_at }}</td>
+          <td>{% if project.tx_hash %}<span class="tag good">Registered</span>{% else %}<span class="tag">Not registered</span>{% endif %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% elif user %}
+  <p class="muted">You haven't checked any projects yet. Upload code or paste a GitHub repository link to generate your first report.</p>
+  <a class="button glow-btn" href="{{ url_for('web.analysis') }}">Analyze First Project</a>
+  {% else %}
+  <p class="muted">Sign in to view your private project similarity reports, download PDF summaries, and register projects with MetaMask.</p>
+  <div class="row">
+    <a class="button glow-btn" href="{{ url_for('web.login') }}">Log in</a>
+    <a class="button ghost" href="{{ url_for('web.signup') }}">Create account</a>
+    <a class="button ghost" href="{{ url_for('web.verify') }}">Public Verify</a>
+  </div>
+  {% endif %}
+</section>
+{% endblock %}
