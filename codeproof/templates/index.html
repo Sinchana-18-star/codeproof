@@ -11,35 +11,16 @@
       <a class="button ghost" href="{{ url_for('web.verify') }}">Verify a project</a>
     </div>
   </div>
-  <aside class="pipeline-card reveal" aria-label="Verification architecture">
-    <div class="pipeline-head">
-      <span>Verification pipeline</span>
-      <span class="pipeline-badge">Sepolia ready</span>
+  <div class="seal-stage reveal" aria-hidden="true">
+    <div class="seal">
+      <div class="seal-inner">
+        <div class="seal-edge"></div>
+        <div class="seal-face"><div class="ring"></div><span class="big">&lt;/&gt;</span></div>
+        <div class="seal-face back"><div class="ring"></div><span class="big">CP</span></div>
+      </div>
     </div>
-    <ol class="pipeline-steps">
-      <li>
-        <span class="pipeline-num">01</span>
-        <div>
-          <strong>AST &amp; Tree-sitter Fingerprinting</strong>
-          <span>Python, Java, JS, C &amp; C++ · MOSS winnowing</span>
-        </div>
-      </li>
-      <li>
-        <span class="pipeline-num">02</span>
-        <div>
-          <strong>Merkle Root Digest</strong>
-          <span>Source code stays private off-chain</span>
-        </div>
-      </li>
-      <li>
-        <span class="pipeline-num">03</span>
-        <div>
-          <strong>Commit-Reveal Registration</strong>
-          <span>Front-running proof via MetaMask</span>
-        </div>
-      </li>
-    </ol>
-  </aside>
+    <div class="seal-shadow"></div>
+  </div>
 </section>
 <section class="features">
   <div class="card feature tilt reveal"><div class="icon">1</div><h2>Detect</h2><p>Finds copied, renamed and partly edited functions in five languages.</p></div>
