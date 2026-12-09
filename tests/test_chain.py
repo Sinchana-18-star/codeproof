@@ -270,3 +270,47 @@ def test_hosted_node_key_never_reaches_messages_or_browsers(deployment, monkeypa
 def test_wallet_request_names_the_network(registry, monkeypatch):
     request = registry.commit_request("aa" * 32)
     assert request["chainName"] == "CodeProof local chain" and request["rpcUrl"] == RPC_URL
+
+
+def test_smart_account_receipt_accepts_contract_log_and_rejects_spoof(monkeypatch):
+    """EIP-7702 smart accounts set receipt.to to a delegator while emitting logs from
+    our contract; spoofed logs from other contracts must still be rejected."""
+    from pathlib import Path
+
+    reg = Registry("http://127.0.0.1:8545", Path("deployments/sepolia.json"))
+    info = json.loads(Path("deployments/sepolia.json").read_text(encoding="utf-8"))
+    contract_addr = Web3.to_checksum_address(info["address"])
+    fake_contract = Web3().eth.contract(address=contract_addr, abi=info["abi"])
+    monkeypatch.setattr(Registry, "contract", property(lambda self: fake_contract))
+
+    committed_sig = Web3.keccak(text="Committed(bytes32,address,uint64)")
+    commitment = bytes.fromhex("aa" * 32)
+    sender = "0x36d6133A032b6849E8dE708190cdD3949386620e"
+    from eth_abi import encode as abi_encode
+    log_data = abi_encode(["uint64"], [1796830176])
+    sender_topic = b"\x00" * 12 + bytes.fromhex(sender[2:])
+
+    def make_receipt(log_addr):
+        return {
+            "status": 1,
+            "to": "0xdb9B1e94B5b69Df7e401DDbedE43491141047dB3",
+            "blockNumber": 12303039,
+            "logs": [{
+                "address": log_addr,
+                "topics": [committed_sig, commitment, sender_topic],
+                "data": log_data,
+                "logIndex": 0,
+                "transactionIndex": 0,
+                "transactionHash": b"\x01" * 32,
+                "blockHash": b"\x02" * 32,
+                "blockNumber": 12303039,
+            }],
+        }
+
+    monkeypatch.setattr(reg.w3.eth, "wait_for_transaction_receipt", lambda _tx, timeout=60: make_receipt(contract_addr))
+    assert reg.confirm_commit("0x" + "11" * 32, "aa" * 32)["sender"] == sender
+
+    other_addr = "0x" + "99" * 20
+    monkeypatch.setattr(reg.w3.eth, "wait_for_transaction_receipt", lambda _tx, timeout=60: make_receipt(other_addr))
+    with pytest.raises(RegistrationError, match="not sent to"):
+        reg.confirm_commit("0x" + "11" * 32, "aa" * 32)

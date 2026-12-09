@@ -222,10 +222,21 @@ class Registry:
 
         if receipt["status"] != 1:
             raise RegistrationError("The transaction failed on chain.")
-        if receipt["to"] != contract.address:
+        target = contract.address.lower()
+        from_contract = [
+            log for log in receipt.get("logs", [])
+            if (log.get("address") or "").lower() == target
+        ]
+        # Smart accounts (e.g. MetaMask EIP-7702) set tx.to to a delegator/relayer rather
+        # than the target contract, so also accept receipts that emit logs from our contract.
+        if (receipt.get("to") or "").lower() != target and not from_contract:
             raise RegistrationError("That transaction was not sent to the CodeProof contract.")
         event = getattr(contract.events, event_name)()
-        return receipt, event.process_receipt(receipt, errors=DISCARD)
+        events = [
+            item for item in event.process_receipt(receipt, errors=DISCARD)
+            if (item.get("address") or "").lower() == target
+        ]
+        return receipt, events
 
     def confirm_commit(self, tx_hash: str, commitment: str) -> dict:
         """Checks that a transaction stored this commitment, and who sent it."""
