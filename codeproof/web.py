@@ -317,6 +317,17 @@ def check():
         section.pop("source")
 
     report = build_report(analyzed.sections, analyzed.digest, g.user["id"], ai_ran)
+    try:
+        on_chain = registry().get_record(analyzed.digest)
+    except ChainError:
+        on_chain = None
+    if on_chain is not None:
+        report["highest"] = max(report["highest"], 1.0)
+        report["chain_match"] = {
+            "name": on_chain.project_name,
+            "owner": on_chain.owner,
+            "registered_at": on_chain.timestamp,
+        }
     report["skipped_files"] = analyzed.skipped_files
     report["partly_parsed"] = analyzed.partly_parsed
     report["section_count"] = len(analyzed.sections)
@@ -366,10 +377,12 @@ def project_report(project_id: int):
         chain_error = str(error)
     if project["tx_hash"]:
         own_check = digest_check(project["digest"], project["wallet"])
+    effective_highest = 1.0 if (existing and not project["tx_hash"]) else report["highest"]
 
     return render_template(
         "report.html", project=project, report=report, existing=existing,
         chain_error=chain_error, own_check=own_check, warning_level=WARNING_LEVEL,
+        effective_highest=effective_highest,
         files=json.loads(project["files"] or "[]"),
     )
 

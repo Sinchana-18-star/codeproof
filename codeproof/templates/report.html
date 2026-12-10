@@ -19,14 +19,16 @@
 <button class="button ghost no-print" data-print>Download report (PDF)</button>
 </div>
 
-<section class="result tilt reveal {{ 'high' if report.highest >= warning_level }}" data-tilt="5">
+<section class="result tilt reveal {{ 'high' if effective_highest >= warning_level }}" data-tilt="5">
   <div class="ring-gauge">
-    <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="{{ (report.highest * 100) | round | int }}"/></svg>
-    <div class="ring-label"><strong data-count="{{ (report.highest * 100) | round | int }}">{{ report.highest | percent }}</strong></div>
+    <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="{{ (effective_highest * 100) | round | int }}"/></svg>
+    <div class="ring-label"><strong data-count="{{ (effective_highest * 100) | round | int }}">{{ effective_highest | percent }}</strong></div>
   </div>
   <div>
-    <p>of your code matches {% if report.matches %}{{ report.matches[0].name }}{% else %}registered projects{% endif %}</p>
-    {% if report.highest >= warning_level %}
+    <p>of your code matches {% if report.matches %}{{ report.matches[0].name }}{% elif existing and not project.tx_hash %}{{ existing.project_name }} (registered on chain){% else %}registered projects{% endif %}</p>
+    {% if existing and not project.tx_hash %}
+      <p class="verdict danger"><b>Exact match on chain.</b> This code is already registered to <code>{{ existing.owner | short }}</code>.</p>
+    {% elif effective_highest >= warning_level %}
       <p class="verdict warn"><b>Possible reuse.</b> Review the matches below.</p>
     {% elif not report.matches %}
       <p class="verdict good">No similar registered code was found.</p>
@@ -95,7 +97,7 @@
     </details>
   {% elif existing %}
     <h2>Register on blockchain</h2>
-    <p class="notice warn">This exact code is already registered to <code title="{{ existing.owner }}">{{ existing.owner | short }}</code>, dated {{ existing.timestamp | utc }}, so it can't be registered again.</p>
+    <p class="notice error">This exact code is already registered to <code title="{{ existing.owner }}">{{ existing.owner | short }}</code>, dated {{ existing.timestamp | utc }}, so it can't be registered again.</p>
   {% elif chain_error %}
     <h2>Register on blockchain</h2>
     <p class="notice error">{{ chain_error }}</p>

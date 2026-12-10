@@ -312,3 +312,21 @@ def test_names_with_spaces_and_emails_are_valid_usernames(app):
 def test_rejected_signup_keeps_the_username(browser):
     page = html(browser.post("/signup", {"username": "Sinchana D", "password": "short"}))
     assert "at least 8" in page and 'value="Sinchana D"' in page
+
+
+def test_on_chain_duplicate_shows_100_percent_even_after_db_reset(app, browser):
+    import sqlite3
+    browser.signup("sinchana")
+    browser.register(browser.check("original", sample_files("original")))
+    # Simulate ephemeral DB reset (e.g. Render restart) where SQLite loses the row
+    # while the blockchain still holds the registration.
+    db = sqlite3.connect(app.config["DATABASE"])
+    db.execute("DELETE FROM projects")
+    db.commit()
+    db.close()
+
+    other = Browser(app).signup("sanidhya")
+    page = html(other.client.get(other.check("same", sample_files("original"))))
+    assert "100%" in page and "Exact match on chain" in page
+    assert "result tilt reveal high" in page
+    assert "No similar registered code" not in page
