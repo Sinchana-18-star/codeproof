@@ -13,9 +13,9 @@ import os
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlencode, urlparse
-from urllib.request import Request, urlopen
+from urllib.parse import urlparse
 
+import requests
 from eth_abi import encode
 from web3 import Web3
 from web3.exceptions import TimeExhausted, TransactionNotFound, Web3Exception
@@ -178,52 +178,93 @@ class Registry:
         try:
             owner, registrant, timestamp, name = contract.functions.getRecord(digest_bytes(digest)).call()
         except Exception as error:
+            print(f"[CodeProof] get_record() failed: {type(error).__name__}: {error}", flush=True)
             raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
         if registrant == ZERO_ADDRESS:
             return None
         return OnChainRecord(owner, registrant, timestamp, name)
 
+    def _decode_raw_log(self, event_cls, contract, *, blk: int, topics: list[str], data: str, tx_hex: str, log_index: int):
+        raw = {
+            "address": Web3.to_checksum_address(contract.address),
+            "topics": [bytes.fromhex(t.removeprefix("0x")) for t in topics],
+            "data": data or "0x",
+            "blockNumber": blk,
+            "transactionHash": bytes.fromhex((tx_hex or ("0x" + "00" * 32)).removeprefix("0x")),
+            "transactionIndex": 0,
+            "blockHash": bytes(32),
+            "logIndex": log_index,
+            "removed": False,
+        }
+        return event_cls.process_log(raw)
+
     def _blockscout_sepolia_logs(self, contract, from_block: int, to_block: int) -> list:
-        """Fetches ProjectRegistered logs via Blockscout Sepolia v2 REST API (no block-span cap)."""
+        """Fetches ProjectRegistered logs via Blockscout Sepolia REST APIs (no block-span cap)."""
         topic0 = Web3.keccak(text="ProjectRegistered(bytes32,address,uint64,string)").to_0x_hex().lower()
         event_cls = contract.events.ProjectRegistered()
+        headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+
+        # Try Blockscout v2 first.
+        try:
+            decoded = []
+            base_url = f"https://eth-sepolia.blockscout.com/api/v2/addresses/{contract.address}/logs"
+            params: dict | None = None
+            for _ in range(10):
+                resp = requests.get(base_url, params=params, headers=headers, timeout=15)
+                resp.raise_for_status()
+                payload = resp.json()
+                items = payload.get("items") or []
+                reached_older = False
+                for item in items:
+                    blk = int(item.get("block_number", 0) or 0)
+                    if blk < from_block:
+                        reached_older = True
+                        continue
+                    if blk > to_block:
+                        continue
+                    topics = [t for t in (item.get("topics") or []) if t]
+                    if not topics or topics[0].lower() != topic0:
+                        continue
+                    decoded.append(self._decode_raw_log(
+                        event_cls, contract,
+                        blk=blk, topics=topics, data=item.get("data") or "0x",
+                        tx_hex=item.get("transaction_hash") or "", log_index=int(item.get("index", 0) or 0),
+                    ))
+                next_params = payload.get("next_page_params")
+                if not next_params or reached_older:
+                    break
+                params = next_params
+            return decoded
+        except Exception as v2_err:
+            print(f"[CodeProof] Blockscout v2 failed: {type(v2_err).__name__}: {v2_err}", flush=True)
+
+        # Fallback: Blockscout v1 Etherscan-compatible logs endpoint.
+        resp = requests.get(
+            "https://eth-sepolia.blockscout.com/api",
+            params={
+                "module": "logs", "action": "getLogs",
+                "fromBlock": from_block, "toBlock": to_block,
+                "address": contract.address, "topic0": topic0,
+            },
+            headers=headers,
+            timeout=15,
+        )
+        resp.raise_for_status()
+        payload = resp.json()
+        if payload.get("status") != "1" and payload.get("message") != "No records found":
+            raise RuntimeError(payload.get("message", "Blockscout v1 error"))
         decoded = []
-        base_url = f"https://eth-sepolia.blockscout.com/api/v2/addresses/{contract.address}/logs"
-        params: dict | None = None
-        for _ in range(10):  # Safety bound on pagination pages
-            url = f"{base_url}?{urlencode(params)}" if params else base_url
-            req = Request(url, headers={"User-Agent": "CodeProof/1.0", "Accept": "application/json"})
-            with urlopen(req, timeout=15) as resp:
-                payload = json.loads(resp.read().decode("utf-8"))
-            items = payload.get("items") or []
-            reached_older = False
-            for item in items:
-                blk = int(item.get("block_number", 0) or 0)
-                if blk < from_block:
-                    reached_older = True
-                    continue
-                if blk > to_block:
-                    continue
-                topics = [t for t in (item.get("topics") or []) if t]
-                if not topics or topics[0].lower() != topic0:
-                    continue
-                tx_hex = item.get("transaction_hash") or ("0x" + "00" * 32)
-                raw = {
-                    "address": Web3.to_checksum_address(contract.address),
-                    "topics": [bytes.fromhex(t.removeprefix("0x")) for t in topics],
-                    "data": item.get("data") or "0x",
-                    "blockNumber": blk,
-                    "transactionHash": bytes.fromhex(tx_hex.removeprefix("0x")),
-                    "transactionIndex": 0,
-                    "blockHash": bytes(32),
-                    "logIndex": int(item.get("index", 0) or 0),
-                    "removed": False,
-                }
-                decoded.append(event_cls.process_log(raw))
-            next_params = payload.get("next_page_params")
-            if not next_params or reached_older:
-                break
-            params = next_params
+        for item in payload.get("result") or []:
+            blk_raw = str(item.get("blockNumber", "0"))
+            idx_raw = str(item.get("logIndex", "0"))
+            decoded.append(self._decode_raw_log(
+                event_cls, contract,
+                blk=int(blk_raw, 16) if blk_raw.startswith("0x") else int(blk_raw or 0),
+                topics=[t for t in (item.get("topics") or []) if t],
+                data=item.get("data") or "0x",
+                tx_hex=item.get("transactionHash") or "",
+                log_index=int(idx_raw, 16) if idx_raw.startswith("0x") else int(idx_raw or 0),
+            ))
         return decoded
 
     def _chunked_rpc_logs(self, contract, start: int, latest_block: int) -> list:
@@ -238,7 +279,7 @@ class Registry:
             try:
                 w3_logs = self.w3 if rpc == self.url else Web3(Web3.HTTPProvider(rpc, request_kwargs={"timeout": 15}))
                 log_contract = contract if rpc == self.url else w3_logs.eth.contract(address=contract.address, abi=contract.abi)
-                chunk_sizes = (10000, 5000, 2000, 500, 10)
+                chunk_sizes = (5000, 1000, 200, 10)
                 idx = 0
                 events: list = []
                 to_block = latest_block
@@ -260,13 +301,14 @@ class Registry:
                 return events
             except Exception as err:
                 last_err = err
-                log.warning("Chunked log fetch failed on %s: %s", rpc, err)
+                host = urlparse(rpc).hostname or rpc
+                print(f"[CodeProof] Chunked log fetch failed on {host}: {type(err).__name__}: {err}", flush=True)
         if last_err:
             raise last_err
         return []
 
     def _fetch_registered_events(self, contract) -> list:
-        """Reads ProjectRegistered events with incremental caching, Blockscout v2, and RPC chunking."""
+        """Reads ProjectRegistered events with incremental caching, Blockscout, and RPC chunking."""
         latest_block = self.w3.eth.block_number
         start = self._start_block if self._events_through is None else self._events_through + 1
         if start > latest_block:
@@ -278,14 +320,14 @@ class Registry:
                 contract.events.ProjectRegistered().get_logs(from_block=start, to_block=latest_block)
             )
         except Exception as direct_err:
-            log.info("Direct get_logs failed (%s); falling back", direct_err)
+            print(f"[CodeProof] Direct get_logs failed ({start}..{latest_block}): {direct_err}", flush=True)
             fetched = False
             try:
                 if self.w3.eth.chain_id == 11155111:
                     new_events = self._blockscout_sepolia_logs(contract, start, latest_block)
                     fetched = True
             except Exception as bs_err:
-                log.warning("Blockscout v2 log fetch failed: %s", bs_err)
+                print(f"[CodeProof] Blockscout log fetch failed: {type(bs_err).__name__}: {bs_err}", flush=True)
 
             if not fetched:
                 new_events = self._chunked_rpc_logs(contract, start, latest_block)
@@ -327,6 +369,7 @@ class Registry:
         except ChainError:
             raise
         except Exception as error:
+            print(f"[CodeProof] registrations() failed: {type(error).__name__}: {error}", flush=True)
             raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
 
     def _events(self, tx_hash: str, event_name: str) -> tuple[dict, list]:
