@@ -3,11 +3,16 @@
 (function () {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 1. Mobile navigation toggle
-  const mainNav = document.getElementById("main-nav");
+  // 1. Mobile sidebar toggle
+  const sidebar = document.getElementById("sidebar");
   const toggle = document.getElementById("sidebar-toggle");
-  if (mainNav && toggle) {
-    toggle.addEventListener("click", () => mainNav.classList.toggle("open"));
+  if (sidebar && toggle) {
+    toggle.addEventListener("click", () => sidebar.classList.toggle("open"));
+    document.addEventListener("click", (e) => {
+      if (sidebar.classList.contains("open") && !sidebar.contains(e.target) && e.target !== toggle) {
+        sidebar.classList.remove("open");
+      }
+    });
   }
 
   // 2. Scroll reveal
