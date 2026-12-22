@@ -5,21 +5,43 @@
 {% if chain_error %}
   <p class="notice error">{{ chain_error }}</p>
 {% else %}
+<div class="cert-actions no-print">
+  <button class="button" type="button" data-print>Download Certificate (PDF)</button>
+  <a class="button ghost" href="{{ url_for('web.verify', digest=digest) }}">Verify Live</a>
+  <a class="button ghost" href="{{ url_for('web.explorer') }}">Explorer</a>
+</div>
+
 <article class="certificate">
-  <header>
-    <p class="eyebrow">CodeProof · Blockchain registration record</p>
-    <h1>{{ record.project_name }}</h1>
+  <header class="cert-header">
+    <div class="cert-title-wrap">
+      <div class="cert-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+      </div>
+      <div>
+        <p class="eyebrow">CodeProof · Certificate of Blockchain Registration</p>
+        <h1>{{ record.project_name }}</h1>
+      </div>
+    </div>
+    <span class="cert-seal-pill">
+      {% if transaction and transaction.chain_id == 11155111 %}Verified on Ethereum Sepolia{% else %}Verified on Chain{% endif %}
+    </span>
   </header>
+
+  <p class="cert-statement">
+    This certifies that the cryptographic Merkle root digest of the software project named above was permanently committed and registered on the <strong>CodeProofRegistry</strong> smart contract.
+  </p>
+
   <div class="certificate-body">
     <dl class="facts">
-      <div class="wide"><dt>Registered (time of commitment)</dt><dd>{{ record.timestamp | utc }}</dd></div>
-      <div class="wide"><dt>Current owner wallet</dt><dd><code>{{ record.owner }}</code></dd></div>
-      <div class="wide"><dt>Original registrant</dt><dd><code>{{ record.registrant }}</code></dd></div>
-      <div class="wide"><dt>Project digest (Merkle root)</dt><dd><code>{{ digest }}</code></dd></div>
+      <div><dt>Registered Timestamp (Commit Time)</dt><dd>{{ record.timestamp | utc }}</dd></div>
       {% if transaction %}
-      <div class="wide"><dt>Registration transaction</dt><dd><code>{{ transaction.tx_hash }}</code></dd></div>
-      <div><dt>Block</dt><dd>{{ transaction.block_number }}</dd></div>
-      <div><dt>Chain ID</dt><dd>{{ transaction.chain_id }}</dd></div>
+      <div><dt>Block / Network</dt><dd>#{{ transaction.block_number }} · {{ "Sepolia (11155111)" if transaction.chain_id == 11155111 else "Chain " ~ transaction.chain_id }}</dd></div>
+      {% endif %}
+      <div class="wide"><dt>Current Owner Wallet</dt><dd><code>{{ record.owner }}</code></dd></div>
+      <div class="wide"><dt>Original Registrant Wallet</dt><dd><code>{{ record.registrant }}</code></dd></div>
+      <div class="wide"><dt>Project Digest (SHA-256 Merkle Root)</dt><dd><code>{{ digest }}</code></dd></div>
+      {% if transaction %}
+      <div class="wide"><dt>Registration Transaction Hash</dt><dd><code>{{ transaction.tx_hash }}</code></dd></div>
       {% endif %}
     </dl>
     <figure class="qr">
@@ -27,10 +49,20 @@
       <figcaption>Scan to verify on chain</figcaption>
     </figure>
   </div>
-  <p class="muted">These details were read from the CodeProof smart contract when this page loaded. They show which wallet registered this exact code and when. They don't by themselves prove authorship or legal ownership.</p>
-  <p class="muted small"><code>{{ verify_url }}</code></p>
+
+  <footer class="cert-footer">
+    <div>
+      <strong>CodeProofRegistry Smart Contract</strong>
+      <span class="muted small">Cryptographic timestamp &amp; wallet attestation</span>
+    </div>
+    <div class="cert-verify-url">
+      <span class="muted small">Verification URL</span>
+      <code>{{ verify_url }}</code>
+    </div>
+  </footer>
+
+  <p class="muted small cert-note">Read live from the smart contract when loaded. Records prove which wallet committed this exact digest and when; they do not by themselves establish legal copyright.</p>
 </article>
-<p class="no-print"><button class="button" data-print>Print or save as PDF</button></p>
 {% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ url_for('static', filename='print.js') }}"></script>{% endblock %}
