@@ -17,6 +17,7 @@ from urllib.parse import urlparse
 
 import requests
 from eth_abi import encode
+from hexbytes import HexBytes
 from web3 import Web3
 from web3.exceptions import TimeExhausted, TransactionNotFound, Web3Exception
 from web3.logs import DISCARD
@@ -187,12 +188,12 @@ class Registry:
     def _decode_raw_log(self, event_cls, contract, *, blk: int, topics: list[str], data: str, tx_hex: str, log_index: int):
         raw = {
             "address": Web3.to_checksum_address(contract.address),
-            "topics": [bytes.fromhex(t.removeprefix("0x")) for t in topics],
+            "topics": [HexBytes(t) for t in topics],
             "data": data or "0x",
             "blockNumber": blk,
-            "transactionHash": bytes.fromhex((tx_hex or ("0x" + "00" * 32)).removeprefix("0x")),
+            "transactionHash": HexBytes(tx_hex or ("0x" + "00" * 32)),
             "transactionIndex": 0,
-            "blockHash": bytes(32),
+            "blockHash": HexBytes(32),
             "logIndex": log_index,
             "removed": False,
         }
@@ -363,7 +364,7 @@ class Registry:
                     "registrant": record.registrant,
                     "timestamp": record.timestamp,
                     "block_number": event["blockNumber"],
-                    "tx_hash": event["transactionHash"].to_0x_hex(),
+                    "tx_hash": Web3.to_hex(event["transactionHash"]),
                 })
             return rows
         except ChainError:
