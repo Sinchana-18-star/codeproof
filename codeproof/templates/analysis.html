@@ -2,15 +2,18 @@
 {% block title %}Analyze Code · CodeProof{% endblock %}
 {% block content %}
 <div class="report-head">
-  <h1><span class="grad-text">Analyze Code</span></h1>
+  <div>
+    <h1><span class="grad-text">Analyze Code</span></h1>
+    <p class="muted small">Upload source files for full plagiarism &amp; Sepolia proof, or inspect AST hashes live.</p>
+  </div>
   <span class="tag cyan">Python · Java · JS · C · C++</span>
 </div>
 
-<section class="grid-2">
+<section class="split-workspace">
   <div class="card tilt reveal" data-tilt="3">
     <div class="match-head">
       <h2>Check Full Project</h2>
-      <span class="tag good">Source Never Stored</span>
+      <span class="tag good">Zero Source Stored</span>
     </div>
     {% if user %}
     <form method="post" action="{{ url_for('web.check') }}" enctype="multipart/form-data" class="stack" data-busy="Analyzing…">
@@ -30,12 +33,19 @@
       <button class="button glow-btn">Analyze Project</button>
     </form>
     {% else %}
-    <p class="muted small">Sign in to run full project similarity checks and register on Sepolia.</p>
-    <div class="row">
-      <a class="button glow-btn" href="{{ url_for('web.signup') }}">Sign up</a>
-      <a class="button ghost" href="{{ url_for('web.login') }}">Log in</a>
-      <a class="button ghost" href="{{ url_for('web.verify') }}">Public Verify</a>
+    <div class="auth-callout">
+      <p class="muted">Create a free account to check full ZIPs or GitHub repos against registered projects and seal ownership via MetaMask.</p>
+      <div class="row">
+        <a class="button glow-btn" href="{{ url_for('web.signup') }}">Sign up</a>
+        <a class="button ghost" href="{{ url_for('web.login') }}">Log in</a>
+        <a class="button ghost" href="{{ url_for('web.verify') }}">Public Verify</a>
+      </div>
     </div>
+    <ul class="proofs">
+      <li><span>Supported Languages</span><strong>5 (AST + Tree-sitter)</strong></li>
+      <li><span>Upload Limit</span><strong>50 MB / 5,000 files</strong></li>
+      <li><span>Storage Policy</span><span class="tag good">Fingerprints Only</span></li>
+    </ul>
     {% endif %}
   </div>
 

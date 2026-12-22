@@ -1,18 +1,13 @@
-// CodeProof 3D AI Cybersecurity Dashboard interactions & Canvas visualizations.
+// CodeProof Architectural UI interactions & Canvas visualizations.
 // Strict CSP-safe: no inline styles, no eval, respects prefers-reduced-motion.
 (function () {
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  // 1. Mobile sidebar toggle
-  const sidebar = document.getElementById("sidebar");
+  // 1. Mobile navigation toggle
+  const mainNav = document.getElementById("main-nav");
   const toggle = document.getElementById("sidebar-toggle");
-  if (sidebar && toggle) {
-    toggle.addEventListener("click", () => sidebar.classList.toggle("open"));
-    document.addEventListener("click", (e) => {
-      if (sidebar.classList.contains("open") && !sidebar.contains(e.target) && e.target !== toggle) {
-        sidebar.classList.remove("open");
-      }
-    });
+  if (mainNav && toggle) {
+    toggle.addEventListener("click", () => mainNav.classList.toggle("open"));
   }
 
   // 2. Scroll reveal
@@ -28,23 +23,21 @@
       });
     }, { threshold: 0.08 });
     revealed.forEach((el, i) => {
-      el.style.setProperty("--delay", `${Math.min(i, 6) * 65}ms`);
+      el.style.setProperty("--delay", `${Math.min(i, 6) * 55}ms`);
       observer.observe(el);
     });
   }
 
-  // 3. 3D cursor parallax tilt on cards
+  // 3. Subtle 3D cursor tilt on cards
   if (!reduce && window.matchMedia("(hover: hover)").matches) {
     document.querySelectorAll(".tilt").forEach((card) => {
-      const strength = Number(card.dataset.tilt || 6);
+      const strength = Number(card.dataset.tilt || 4);
       card.addEventListener("pointermove", (e) => {
         const box = card.getBoundingClientRect();
         const x = (e.clientX - box.left) / box.width;
         const y = (e.clientY - box.top) / box.height;
         card.style.setProperty("--ry", `${(x - 0.5) * strength}deg`);
         card.style.setProperty("--rx", `${(0.5 - y) * strength}deg`);
-        card.style.setProperty("--mx", `${x * 100}%`);
-        card.style.setProperty("--my", `${y * 100}%`);
       });
       card.addEventListener("pointerleave", () => {
         card.style.setProperty("--rx", "0deg");
@@ -53,13 +46,13 @@
     });
   }
 
-  // 4. Count-up numbers & circular holographic rings
+  // 4. Count-up numbers & circular gauges
   document.querySelectorAll("[data-count]").forEach((el) => {
     const target = Number(el.dataset.count);
     const suffix = el.dataset.suffix ?? "%";
     if (reduce || !target) return;
     const start = performance.now();
-    const duration = 1100;
+    const duration = 900;
     const tick = (now) => {
       const p = Math.min(1, (now - start) / duration);
       const eased = 1 - Math.pow(1 - p, 3);
@@ -78,40 +71,7 @@
     });
   });
 
-  // 5. Ambient floating particles background
-  const bg = document.getElementById("bg-particles");
-  if (bg && !reduce) {
-    const ctx = bg.getContext("2d");
-    let w = 0, h = 0;
-    const dots = Array.from({ length: 42 }, () => ({
-      x: Math.random(), y: Math.random(),
-      vx: (Math.random() - 0.5) * 0.00025,
-      vy: (Math.random() - 0.5) * 0.00025,
-      r: 1 + Math.random() * 1.6,
-      c: Math.random() > 0.5 ? "34, 211, 238" : "121, 87, 255",
-    }));
-    const resize = () => {
-      w = bg.width = window.innerWidth;
-      h = bg.height = window.innerHeight;
-    };
-    resize();
-    window.addEventListener("resize", resize);
-    const drawBg = () => {
-      ctx.clearRect(0, 0, w, h);
-      for (const d of dots) {
-        d.x = (d.x + d.vx + 1) % 1;
-        d.y = (d.y + d.vy + 1) % 1;
-        ctx.beginPath();
-        ctx.arc(d.x * w, d.y * h, d.r, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(${d.c}, 0.45)`;
-        ctx.fill();
-      }
-      requestAnimationFrame(drawBg);
-    };
-    requestAnimationFrame(drawBg);
-  }
-
-  // 6. Hero 3D Holographic Blockchain Sphere
+  // 5. Hero 3D Cryptographic Globe (Emerald & Copper palette)
   const sphere = document.getElementById("holo-sphere");
   if (sphere) {
     const ctx = sphere.getContext("2d");
@@ -148,7 +108,7 @@
       const y2 = p.y * cosX - z1 * sinX;
       const z2 = p.y * sinX + z1 * cosX;
       const persp = 3.2 / (3.2 - z2);
-      return { x: w / 2 + x1 * scale * persp, y: h / 2 + y2 * scale * persp, z: z2, s: persp };
+      return { x: w / 2 + x1 * scale * persp, y: h / 2 + y2 * scale * persp, z: z2 };
     };
 
     const renderSphere = () => {
@@ -162,7 +122,6 @@
       ctx.clearRect(0, 0, w, h);
       if (!reduce) angle += 0.0055;
 
-      // Glowing orbital rings
       for (const tiltRing of [-0.35, 0.42]) {
         ctx.beginPath();
         for (let a = 0; a <= 64; a++) {
@@ -170,12 +129,11 @@
           const rp = project({ x: Math.cos(th) * 1.25, y: Math.sin(th) * Math.sin(tiltRing) * 1.25, z: Math.sin(th) * 1.25 }, w, h, scale, angle * 0.8 + mx, 0.25 + my);
           if (a === 0) ctx.moveTo(rp.x, rp.y); else ctx.lineTo(rp.x, rp.y);
         }
-        ctx.strokeStyle = tiltRing > 0 ? "rgba(34, 211, 238, 0.25)" : "rgba(121, 87, 255, 0.28)";
+        ctx.strokeStyle = tiltRing > 0 ? "rgba(16, 185, 129, 0.3)" : "rgba(245, 158, 11, 0.28)";
         ctx.lineWidth = 1.2;
         ctx.stroke();
       }
 
-      // Sphere lattice
       const proj = pts.map((p) => project(p, w, h, scale, angle + mx, 0.22 + my));
       for (let i = 0; i < proj.length; i++) {
         const a = proj[i];
@@ -183,24 +141,23 @@
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(nextLon.x, nextLon.y);
-        ctx.strokeStyle = a.z > 0 ? "rgba(57, 139, 255, 0.34)" : "rgba(121, 87, 255, 0.14)";
+        ctx.strokeStyle = a.z > 0 ? "rgba(16, 185, 129, 0.35)" : "rgba(16, 185, 129, 0.12)";
         ctx.lineWidth = 1;
         ctx.stroke();
 
         ctx.beginPath();
         ctx.arc(a.x, a.y, a.z > 0 ? 2.1 : 1.2, 0, Math.PI * 2);
-        ctx.fillStyle = a.z > 0 ? "#22D3EE" : "rgba(121, 87, 255, 0.5)";
+        ctx.fillStyle = a.z > 0 ? "#34D399" : "rgba(245, 158, 11, 0.45)";
         ctx.fill();
       }
 
-      // Outer blockchain nodes + luminous links + travelling data packets
       const oProj = outerNodes.map((p) => project(p, w, h, scale, -angle * 0.5 + mx, 0.18 + my));
       for (let i = 0; i < oProj.length; i++) {
         const a = oProj[i], b = oProj[(i + 1) % oProj.length];
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = "rgba(34, 211, 238, 0.22)";
+        ctx.strokeStyle = "rgba(16, 185, 129, 0.22)";
         ctx.lineWidth = 1;
         ctx.stroke();
       }
@@ -210,21 +167,21 @@
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
-        ctx.strokeStyle = "rgba(121, 87, 255, 0.18)";
+        ctx.strokeStyle = "rgba(245, 158, 11, 0.2)";
         ctx.stroke();
         const px = a.x + (b.x - a.x) * pk.t;
         const py = a.y + (b.y - a.y) * pk.t;
         ctx.beginPath();
         ctx.arc(px, py, 3, 0, Math.PI * 2);
-        ctx.fillStyle = "#22D3EE";
+        ctx.fillStyle = "#F59E0B";
         ctx.fill();
       }
       for (const n of oProj) {
         ctx.beginPath();
-        ctx.arc(n.x, n.y, 5, 0, Math.PI * 2);
-        ctx.fillStyle = "#7957FF";
+        ctx.arc(n.x, n.y, 4.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#047857";
         ctx.fill();
-        ctx.strokeStyle = "#22D3EE";
+        ctx.strokeStyle = "#34D399";
         ctx.lineWidth = 1.5;
         ctx.stroke();
       }
@@ -233,7 +190,7 @@
     renderSphere();
   }
 
-  // 7. Drag-and-drop upload & live syntax-highlighted code workspace
+  // 6. Drag-and-drop upload & live syntax-highlighted code workspace
   const dropzone = document.getElementById("dropzone");
   const fileInput = document.getElementById("workspace-files");
   const fileStatus = document.getElementById("drop-status");
@@ -315,9 +272,7 @@
           if (tokEl) tokEl.textContent = `AST Tokens: ${data.token_count}`;
           if (kgEl) kgEl.textContent = `Winnowed k-grams: ${data.kgram_count}`;
           if (hashEl) hashEl.textContent = data.structural_hash ? `structural: ${data.structural_hash}…` : "structural: —";
-        } catch (_err) {
-          // Keep UI quiet on transient network errors.
-        }
+        } catch (_err) {}
       };
       const schedulePreview = () => {
         clearTimeout(timer);
@@ -329,7 +284,7 @@
     }
   }
 
-  // 8. Interactive 3D Tree-sitter AST Canvas
+  // 7. Interactive 3D Tree-sitter AST Canvas (Emerald & Copper)
   const astCanvas = document.getElementById("ast-canvas");
   if (astCanvas) {
     const ctx = astCanvas.getContext("2d");
@@ -357,20 +312,20 @@
     const drawAst = () => {
       const box = astCanvas.getBoundingClientRect();
       if (astCanvas.width !== Math.round(box.width)) astCanvas.width = Math.max(320, Math.round(box.width));
-      astCanvas.height = 330;
+      astCanvas.height = 300;
       const w = astCanvas.width, h = astCanvas.height;
       ctx.clearRect(0, 0, w, h);
       if (!reduce) t += 0.02;
       const tree = samples[currentLang] || samples.python;
-      const rootX = w / 2 + Math.sin(t) * 6, rootY = 46;
+      const rootX = w / 2 + Math.sin(t) * 6, rootY = 44;
       const branches = tree.slice(1);
       branches.forEach((branch, bi) => {
         const bx = (w / (branches.length + 1)) * (bi + 1);
-        const by = 135 + Math.cos(t + bi) * 5;
+        const by = 128 + Math.cos(t + bi) * 5;
         ctx.beginPath();
         ctx.moveTo(rootX, rootY);
         ctx.lineTo(bx, by);
-        ctx.strokeStyle = bi === 0 ? "#22D3EE" : "#7957FF";
+        ctx.strokeStyle = bi === 0 ? "#10B981" : "#F59E0B";
         ctx.lineWidth = 2;
         ctx.stroke();
 
@@ -378,40 +333,40 @@
           const leaves = branch.slice(1);
           leaves.forEach((leaf, li) => {
             const lx = bx + (li - (leaves.length - 1) / 2) * Math.min(130, w / 6);
-            const ly = 250 + Math.sin(t + li + bi) * 4;
+            const ly = 232 + Math.sin(t + li + bi) * 4;
             ctx.beginPath();
             ctx.moveTo(bx, by);
             ctx.lineTo(lx, ly);
-            ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+            ctx.strokeStyle = "rgba(16, 185, 129, 0.45)";
             ctx.lineWidth = 1.4;
             ctx.stroke();
 
-            ctx.fillStyle = "#101828";
-            ctx.strokeStyle = li % 2 === 0 ? "#22D3EE" : "#7957FF";
+            ctx.fillStyle = "#15181E";
+            ctx.strokeStyle = li % 2 === 0 ? "#10B981" : "#F59E0B";
             ctx.beginPath();
             ctx.roundRect(lx - 54, ly - 15, 108, 30, 8);
             ctx.fill();
             ctx.stroke();
-            ctx.fillStyle = "#F8FAFC";
+            ctx.fillStyle = "#F5F2EB";
             ctx.font = "11px Consolas, monospace";
             ctx.textAlign = "center";
             ctx.fillText(leaf.slice(0, 16), lx, ly + 4);
           });
         }
-        ctx.fillStyle = "#162038";
-        ctx.strokeStyle = "#22D3EE";
+        ctx.fillStyle = "#1B1F27";
+        ctx.strokeStyle = "#10B981";
         ctx.lineWidth = 1.6;
         ctx.beginPath();
         ctx.roundRect(bx - 88, by - 17, 176, 34, 9);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = "#F8FAFC";
+        ctx.fillStyle = "#F5F2EB";
         ctx.font = "bold 12px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(branch[0], bx, by + 4);
       });
-      ctx.fillStyle = "#7957FF";
-      ctx.strokeStyle = "#22D3EE";
+      ctx.fillStyle = "#047857";
+      ctx.strokeStyle = "#34D399";
       ctx.beginPath();
       ctx.roundRect(rootX - 72, rootY - 18, 144, 36, 10);
       ctx.fill();
@@ -425,7 +380,7 @@
     drawAst();
   }
 
-  // 9. Ownership Transfer Wallet Network Canvas
+  // 8. Ownership Transfer Wallet Network Canvas (Emerald & Copper)
   const ownCanvas = document.getElementById("ownership-canvas");
   if (ownCanvas) {
     const ctx = ownCanvas.getContext("2d");
@@ -438,39 +393,38 @@
       ctx.clearRect(0, 0, w, h);
       if (!reduce) p = (p + 0.008) % 1;
       const nodes = [
-        { x: w * 0.18, y: h * 0.5, label: "Original Registrant", sub: "0x36d6…6620e", color: "#7957FF" },
-        { x: w * 0.5, y: h * 0.45, label: "CodeProofRegistry", sub: "Sepolia Contract", color: "#22D3EE" },
+        { x: w * 0.18, y: h * 0.5, label: "Original Registrant", sub: "Immutable Creator", color: "#F59E0B" },
+        { x: w * 0.5, y: h * 0.45, label: "CodeProofRegistry", sub: "Sepolia Contract", color: "#34D399" },
         { x: w * 0.82, y: h * 0.5, label: "Current Owner", sub: "Verified On-Chain", color: "#10B981" },
       ];
       ctx.beginPath();
       ctx.moveTo(nodes[0].x, nodes[0].y);
       ctx.quadraticCurveTo(w * 0.34, h * 0.22, nodes[1].x, nodes[1].y);
       ctx.quadraticCurveTo(w * 0.66, h * 0.22, nodes[2].x, nodes[2].y);
-      ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
+      ctx.strokeStyle = "rgba(16, 185, 129, 0.45)";
       ctx.lineWidth = 2;
       ctx.stroke();
 
-      // Travelling token packet
       const tx = nodes[0].x + (nodes[2].x - nodes[0].x) * p;
       const ty = h * 0.5 - Math.sin(p * Math.PI) * (h * 0.18);
       ctx.beginPath();
       ctx.arc(tx, ty, 5, 0, Math.PI * 2);
-      ctx.fillStyle = "#22D3EE";
+      ctx.fillStyle = "#F59E0B";
       ctx.fill();
 
       for (const n of nodes) {
-        ctx.fillStyle = "#101828";
+        ctx.fillStyle = "#15181E";
         ctx.strokeStyle = n.color;
         ctx.lineWidth = 2;
         ctx.beginPath();
         ctx.roundRect(n.x - 76, n.y - 32, 152, 64, 12);
         ctx.fill();
         ctx.stroke();
-        ctx.fillStyle = "#F8FAFC";
+        ctx.fillStyle = "#F5F2EB";
         ctx.font = "bold 12px Segoe UI, sans-serif";
         ctx.textAlign = "center";
         ctx.fillText(n.label, n.x, n.y - 4);
-        ctx.fillStyle = "#94A3B8";
+        ctx.fillStyle = "#9CA3AF";
         ctx.font = "11px Consolas, monospace";
         ctx.fillText(n.sub, n.x, n.y + 15);
       }
@@ -479,27 +433,27 @@
     drawOwn();
   }
 
-  // 10. Daylight / Dark theme toggle (projector-friendly)
+  // 9. Theme Toggle: Architectural Ivory (default) <-> Carbon Dark
   const themeBtn = document.getElementById("theme-toggle");
   const applyTheme = (mode) => {
-    const isLight = mode === "light";
-    document.body.classList.toggle("light-theme", isLight);
-    if (themeBtn) themeBtn.textContent = isLight ? "☾" : "☀";
+    const isDark = mode === "dark";
+    document.body.classList.toggle("dark-theme", isDark);
+    if (themeBtn) themeBtn.textContent = isDark ? "☀" : "☾";
   };
   try {
-    applyTheme(localStorage.getItem("codeproof-theme") || "dark");
+    applyTheme(localStorage.getItem("codeproof-ui-mode") || "ivory");
   } catch (_err) {
-    applyTheme("dark");
+    applyTheme("ivory");
   }
   if (themeBtn) {
     themeBtn.addEventListener("click", () => {
-      const next = document.body.classList.contains("light-theme") ? "dark" : "light";
+      const next = document.body.classList.contains("dark-theme") ? "ivory" : "dark";
       applyTheme(next);
-      try { localStorage.setItem("codeproof-theme", next); } catch (_err) {}
+      try { localStorage.setItem("codeproof-ui-mode", next); } catch (_err) {}
     });
   }
 
-  // 11. Topbar MetaMask wallet pill (silent check on load, click to connect)
+  // 10. Topbar MetaMask wallet pill
   const walletPill = document.getElementById("wallet-pill");
   if (walletPill) {
     const chainLabel = (hexId) => {
@@ -543,7 +497,7 @@
     }
   }
 
-  // 12. Copy-to-clipboard buttons
+  // 11. Copy-to-clipboard buttons
   document.querySelectorAll(".copy-btn[data-copy]").forEach((btn) => {
     btn.addEventListener("click", async () => {
       const value = btn.dataset.copy || "";
@@ -557,7 +511,7 @@
     });
   });
 
-  // 13. Live table search & status filter pills
+  // 12. Live table search & status filter pills
   const applyTableFilter = (tableId) => {
     const table = document.getElementById(tableId);
     if (!table) return;
