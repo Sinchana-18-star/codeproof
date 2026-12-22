@@ -9,9 +9,11 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from dataclasses import dataclass
 from pathlib import Path
-from urllib.parse import urlparse
+from urllib.parse import urlencode, urlparse
+from urllib.request import Request, urlopen
 
 from eth_abi import encode
 from web3 import Web3
@@ -78,6 +80,8 @@ class Registry:
         self._deployment = deployment or deployment_path()
         self._contract = None
         self._start_block = 0
+        self._events_cache: list = []
+        self._events_through: int | None = None
         # Hosted node URLs carry an API key, so messages show only the host, and the
         # browser is given a separate public URL for adding the network to MetaMask.
         self.display_url = self.url if _is_local(self.url) else f"{urlparse(self.url).scheme}://{urlparse(self.url).hostname}"
@@ -171,38 +175,95 @@ class Registry:
             return None
         return OnChainRecord(owner, registrant, timestamp, name)
 
-    def _fetch_registered_events(self, contract) -> list:
-        """Reads ProjectRegistered events, chunking the block range if the RPC node caps eth_getLogs."""
-        try:
-            return list(contract.events.ProjectRegistered().get_logs(from_block=self._start_block))
-        except Exception:
-            # Hosted free-tier RPCs (e.g. Alchemy Free 10-block or PublicNode 5k-block caps)
-            # reject wide getLogs spans; retry in descending chunks using public_rpc_url if set.
-            w3_logs = self.w3
-            log_contract = contract
-            if self.public_rpc_url and self.public_rpc_url != self.url:
-                w3_logs = Web3(Web3.HTTPProvider(self.public_rpc_url, request_kwargs={"timeout": 15}))
-                log_contract = w3_logs.eth.contract(address=contract.address, abi=contract.abi)
+    def _blockscout_sepolia_logs(self, contract, from_block: int, to_block: int) -> list:
+        """Fetches ProjectRegistered logs in one call via Blockscout Sepolia when RPCs cap getLogs."""
+        topic0 = Web3.keccak(text="ProjectRegistered(bytes32,address,uint64,string)").to_0x_hex()
+        query = urlencode({
+            "module": "logs",
+            "action": "getLogs",
+            "fromBlock": from_block,
+            "toBlock": to_block,
+            "address": contract.address,
+            "topic0": topic0,
+        })
+        req = Request(
+            f"https://eth-sepolia.blockscout.com/api?{query}",
+            headers={"User-Agent": "CodeProof/1.0", "Accept": "application/json"},
+        )
+        with urlopen(req, timeout=15) as resp:
+            payload = json.loads(resp.read().decode("utf-8"))
+        if payload.get("status") != "1" and payload.get("message") != "No records found":
+            raise RuntimeError(payload.get("message", "Blockscout error"))
 
-            latest_block = w3_logs.eth.block_number
-            start = min(self._start_block, latest_block)
-            events: list = []
-            chunk = 5000
-            to_block = latest_block
-            while to_block >= start:
-                from_block = max(start, to_block - chunk + 1)
-                try:
-                    batch = log_contract.events.ProjectRegistered().get_logs(
-                        from_block=from_block, to_block=to_block
-                    )
-                    # Prepend so overall order stays chronological before sorting/deduping.
-                    events = list(batch) + events
-                    to_block = from_block - 1
-                except Exception:
-                    if chunk <= 10:
-                        raise
-                    chunk = max(10, chunk // 5)
-            return events
+        event_cls = contract.events.ProjectRegistered()
+        decoded = []
+        for item in payload.get("result") or []:
+            tx_hex = item.get("transactionHash", "0x" + "00" * 32)
+            blk_raw = str(item.get("blockNumber", "0"))
+            idx_raw = str(item.get("logIndex", "0"))
+            txi_raw = str(item.get("transactionIndex", "0"))
+            raw = {
+                "address": Web3.to_checksum_address(item["address"]),
+                "topics": [bytes.fromhex(t.removeprefix("0x")) for t in item.get("topics", [])],
+                "data": item.get("data", "0x"),
+                "blockNumber": int(blk_raw, 16) if blk_raw.startswith("0x") else int(blk_raw or 0),
+                "transactionHash": bytes.fromhex(tx_hex.removeprefix("0x")),
+                "transactionIndex": int(txi_raw, 16) if txi_raw.startswith("0x") else int(txi_raw or 0),
+                "blockHash": bytes(32),
+                "logIndex": int(idx_raw, 16) if idx_raw.startswith("0x") else int(idx_raw or 0),
+                "removed": False,
+            }
+            decoded.append(event_cls.process_log(raw))
+        return decoded
+
+    def _fetch_registered_events(self, contract) -> list:
+        """Reads ProjectRegistered events with incremental caching, Blockscout fallback, and chunking."""
+        latest_block = self.w3.eth.block_number
+        start = self._start_block if self._events_through is None else self._events_through + 1
+        if start > latest_block:
+            return self._events_cache
+
+        new_events: list = []
+        try:
+            new_events = list(
+                contract.events.ProjectRegistered().get_logs(from_block=start, to_block=latest_block)
+            )
+        except Exception:
+            fetched = False
+            try:
+                if self.w3.eth.chain_id == 11155111:
+                    new_events = self._blockscout_sepolia_logs(contract, start, latest_block)
+                    fetched = True
+            except Exception:
+                fetched = False
+
+            if not fetched:
+                w3_logs = self.w3
+                log_contract = contract
+                if self.public_rpc_url and self.public_rpc_url != self.url:
+                    w3_logs = Web3(Web3.HTTPProvider(self.public_rpc_url, request_kwargs={"timeout": 15}))
+                    log_contract = w3_logs.eth.contract(address=contract.address, abi=contract.abi)
+
+                chunk = 25000
+                to_block = latest_block
+                while to_block >= start:
+                    from_block = max(start, to_block - chunk + 1)
+                    try:
+                        batch = log_contract.events.ProjectRegistered().get_logs(
+                            from_block=from_block, to_block=to_block
+                        )
+                        new_events = list(batch) + new_events
+                        to_block = from_block - 1
+                        if to_block >= start:
+                            time.sleep(0.05)
+                    except Exception:
+                        if chunk <= 10:
+                            raise
+                        chunk = max(10, chunk // 4)
+
+        self._events_cache.extend(new_events)
+        self._events_through = latest_block
+        return self._events_cache
 
     def registrations(self, limit: int = 100) -> list[dict]:
         """Every registered project, newest first, read from the contract's event log.

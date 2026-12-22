@@ -278,10 +278,18 @@ def site_stats() -> dict:
     row = get_db().execute(
         "SELECT COUNT(*) AS checks, "
         "COUNT(tx_hash) AS registered, "
-        "SUM(CASE WHEN json_extract(report, '$.highest') >= ? THEN 1 ELSE 0 END) AS flagged "
+        "SUM(CASE WHEN json_extract(report, '$.highest') >= ? THEN 1 ELSE 0 END) AS flagged, "
+        "COALESCE(SUM(file_count), 0) AS files_checked, "
+        "COALESCE(SUM(CASE WHEN tx_hash IS NOT NULL THEN file_count ELSE 0 END), 0) AS files_registered "
         "FROM projects", (WARNING_LEVEL,),
     ).fetchone()
-    return {"checks": row["checks"], "registered": row["registered"], "flagged": row["flagged"] or 0}
+    return {
+        "checks": row["checks"],
+        "registered": row["registered"],
+        "flagged": row["flagged"] or 0,
+        "files_checked": row["files_checked"] or 0,
+        "files_registered": row["files_registered"] or 0,
+    }
 
 
 @bp.get("/")
