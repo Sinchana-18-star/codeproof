@@ -29,7 +29,7 @@ from .db import get_db
 from .github import download_repo
 from .project import (
     MAX_FILE_BYTES, UploadError, analyze_project, content_hash, leaf_hash, merkle_proof,
-    read_loose_files, read_zip, root_from_proof,
+    preview_snippet, read_loose_files, read_zip, root_from_proof,
 )
 from .similarity import compare_projects
 
@@ -677,7 +677,10 @@ def explorer():
     except ChainError as error:
         chain_error = str(error)
     owners = {row["owner"] for row in rows}
-    return render_template("explorer.html", rows=rows, owners=owners, chain_error=chain_error)
+    return render_template(
+        "explorer.html", rows=rows, owners=owners, chain_error=chain_error,
+        chain_id=_deployment_summary().get("chain_id"),
+    )
 
 
 @bp.get("/certificate/<digest>")
@@ -710,7 +713,9 @@ def certificate(digest: str):
 
 def _deployment_summary() -> dict:
     """Public deployment metadata (address, chainId, startBlock) without exposing secrets."""
-    path = registry()._deployment
+    path = getattr(registry(), "_deployment", None)
+    if path is None:
+        return {"address": "", "chain_id": getattr(registry(), "chain_id", ""), "start_block": 0}
     try:
         info = json.loads(path.read_text(encoding="utf-8"))
         return {
@@ -779,6 +784,19 @@ def reports_view():
         ).fetchall()
         projects = [{**row, "report": json.loads(row["report"])} for row in map(dict, rows)]
     return render_template("reports.html", projects=projects, stats=site_stats())
+
+
+@bp.post("/api/preview")
+def api_preview():
+    payload = request.get_json(silent=True) or {}
+    language = payload.get("language", "python")
+    code = payload.get("code", "")
+    if not isinstance(language, str) or not isinstance(code, str) or len(code) > 32 * 1024:
+        return jsonify(error="Invalid snippet input."), 400
+    result = preview_snippet(language, code)
+    if "error" in result:
+        return jsonify(result), 400
+    return jsonify(result)
 
 
 @bp.get("/settings")

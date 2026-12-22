@@ -284,6 +284,49 @@
     editor.addEventListener("input", renderHighlight);
     if (langSelect) langSelect.addEventListener("change", renderHighlight);
     renderHighlight();
+
+    const liveBar = document.getElementById("ast-live-stats");
+    if (liveBar && liveBar.dataset.previewUrl) {
+      const tokEl = document.getElementById("ast-token-count");
+      const kgEl = document.getElementById("ast-kgram-count");
+      const hashEl = document.getElementById("ast-struct-hash");
+      const csrfMeta = document.querySelector('meta[name="csrf-token"]');
+      let timer = null;
+      const runPreview = async () => {
+        try {
+          const res = await fetch(liveBar.dataset.previewUrl, {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "X-CSRF-Token": csrfMeta ? csrfMeta.content : "",
+            },
+            body: JSON.stringify({
+              language: langSelect ? langSelect.value : "python",
+              code: editor.value,
+            }),
+          });
+          const data = await res.json();
+          if (!res.ok) {
+            if (tokEl) tokEl.textContent = data.error || "Parse error";
+            if (kgEl) kgEl.textContent = "Winnowed k-grams: —";
+            if (hashEl) hashEl.textContent = "structural: —";
+            return;
+          }
+          if (tokEl) tokEl.textContent = `AST Tokens: ${data.token_count}`;
+          if (kgEl) kgEl.textContent = `Winnowed k-grams: ${data.kgram_count}`;
+          if (hashEl) hashEl.textContent = data.structural_hash ? `structural: ${data.structural_hash}…` : "structural: —";
+        } catch (_err) {
+          // Keep UI quiet on transient network errors.
+        }
+      };
+      const schedulePreview = () => {
+        clearTimeout(timer);
+        timer = setTimeout(runPreview, 260);
+      };
+      editor.addEventListener("input", schedulePreview);
+      if (langSelect) langSelect.addEventListener("change", runPreview);
+      runPreview();
+    }
   }
 
   // 8. Interactive 3D Tree-sitter AST Canvas
@@ -435,4 +478,110 @@
     };
     drawOwn();
   }
+
+  // 10. Daylight / Dark theme toggle (projector-friendly)
+  const themeBtn = document.getElementById("theme-toggle");
+  const applyTheme = (mode) => {
+    const isLight = mode === "light";
+    document.body.classList.toggle("light-theme", isLight);
+    if (themeBtn) themeBtn.textContent = isLight ? "☾" : "☀";
+  };
+  try {
+    applyTheme(localStorage.getItem("codeproof-theme") || "dark");
+  } catch (_err) {
+    applyTheme("dark");
+  }
+  if (themeBtn) {
+    themeBtn.addEventListener("click", () => {
+      const next = document.body.classList.contains("light-theme") ? "dark" : "light";
+      applyTheme(next);
+      try { localStorage.setItem("codeproof-theme", next); } catch (_err) {}
+    });
+  }
+
+  // 11. Topbar MetaMask wallet pill (silent check on load, click to connect)
+  const walletPill = document.getElementById("wallet-pill");
+  if (walletPill) {
+    const chainLabel = (hexId) => {
+      if (!hexId) return "";
+      const id = parseInt(hexId, 16);
+      if (id === 11155111) return "Sepolia";
+      if (id === 1337 || id === 31337) return "Local";
+      return `Chain ${id}`;
+    };
+    const renderWallet = (accounts, chainId) => {
+      if (!accounts || !accounts.length) {
+        walletPill.textContent = "Connect Wallet";
+        walletPill.classList.remove("connected");
+        return;
+      }
+      const a = accounts[0];
+      const net = chainLabel(chainId);
+      walletPill.textContent = `${a.slice(0, 6)}…${a.slice(-4)}${net ? " · " + net : ""}`;
+      walletPill.classList.add("connected");
+    };
+    if (window.ethereum) {
+      Promise.all([
+        window.ethereum.request({ method: "eth_accounts" }).catch(() => []),
+        window.ethereum.request({ method: "eth_chainId" }).catch(() => ""),
+      ]).then(([accs, cid]) => renderWallet(accs, cid));
+      window.ethereum.on?.("accountsChanged", (accs) => {
+        window.ethereum.request({ method: "eth_chainId" }).then((cid) => renderWallet(accs, cid)).catch(() => renderWallet(accs, ""));
+      });
+      window.ethereum.on?.("chainChanged", (cid) => {
+        window.ethereum.request({ method: "eth_accounts" }).then((accs) => renderWallet(accs, cid)).catch(() => {});
+      });
+      walletPill.addEventListener("click", async () => {
+        try {
+          const accs = await window.ethereum.request({ method: "eth_requestAccounts" });
+          const cid = await window.ethereum.request({ method: "eth_chainId" }).catch(() => "");
+          renderWallet(accs, cid);
+        } catch (_err) {}
+      });
+    } else {
+      walletPill.textContent = "No MetaMask";
+    }
+  }
+
+  // 12. Copy-to-clipboard buttons
+  document.querySelectorAll(".copy-btn[data-copy]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const value = btn.dataset.copy || "";
+      if (!value) return;
+      try {
+        await navigator.clipboard.writeText(value);
+        const orig = btn.textContent;
+        btn.textContent = "Copied!";
+        setTimeout(() => { btn.textContent = orig; }, 1400);
+      } catch (_err) {}
+    });
+  });
+
+  // 13. Live table search & status filter pills
+  const applyTableFilter = (tableId) => {
+    const table = document.getElementById(tableId);
+    if (!table) return;
+    const input = document.querySelector(`[data-filter-table="${tableId}"]`);
+    const activePill = document.querySelector(`[data-filter-group="${tableId}"] .filter-pill.active`);
+    const q = (input ? input.value : "").trim().toLowerCase();
+    const tag = activePill ? activePill.dataset.filterVal : "all";
+    table.querySelectorAll("tbody tr").forEach((tr) => {
+      const textMatch = !q || tr.textContent.toLowerCase().includes(q);
+      const tags = (tr.dataset.tags || "").split(/\s+/);
+      const tagMatch = tag === "all" || tags.includes(tag);
+      tr.hidden = !(textMatch && tagMatch);
+    });
+  };
+  document.querySelectorAll("[data-filter-table]").forEach((input) => {
+    input.addEventListener("input", () => applyTableFilter(input.dataset.filterTable));
+  });
+  document.querySelectorAll("[data-filter-group]").forEach((group) => {
+    const tableId = group.dataset.filterGroup;
+    group.querySelectorAll(".filter-pill").forEach((pill) => {
+      pill.addEventListener("click", () => {
+        group.querySelectorAll(".filter-pill").forEach((p) => p.classList.toggle("active", p === pill));
+        applyTableFilter(tableId);
+      });
+    });
+  });
 })();

@@ -15,16 +15,29 @@
 
 <section class="card reveal">
   {% if rows %}
+  <div class="filter-bar">
+    <input class="table-search" type="search" data-filter-table="explorer-table" placeholder="Search project, wallet, or block…">
+    <div class="filter-pills" data-filter-group="explorer-table">
+      <button type="button" class="filter-pill active" data-filter-val="all">All</button>
+      <button type="button" class="filter-pill" data-filter-val="transferred">Transferred</button>
+    </div>
+  </div>
   <div class="table-wrap">
-    <table>
+    <table id="explorer-table">
       <thead><tr><th>Project</th><th>Owner</th><th>Registered</th><th>Block</th><th></th></tr></thead>
       <tbody>
       {% for row in rows %}
-        <tr>
+        <tr data-tags="{{ 'transferred' if row.owner != row.registrant else 'original' }}">
           <td><b>{{ row.project_name }}</b>{% if row.owner != row.registrant %} <span class="tag">Transferred</span>{% endif %}</td>
-          <td><code title="{{ row.owner }}">{{ row.owner | short }}</code></td>
+          <td class="copy-row"><code title="{{ row.owner }}">{{ row.owner | short }}</code><button type="button" class="copy-btn" data-copy="{{ row.owner }}">Copy</button></td>
           <td>{{ row.timestamp | utc }}</td>
-          <td><span title="{{ row.tx_hash }}">{{ row.block_number }}</span></td>
+          <td>
+            {% if chain_id == 11155111 %}
+              <a href="https://sepolia.etherscan.io/tx/{{ row.tx_hash }}" target="_blank" rel="noopener" title="{{ row.tx_hash }}">{{ row.block_number }} ↗</a>
+            {% else %}
+              <span title="{{ row.tx_hash }}">{{ row.block_number }}</span>
+            {% endif %}
+          </td>
           <td><a href="{{ url_for('web.certificate', digest=row.digest) }}">Certificate</a></td>
         </tr>
       {% endfor %}

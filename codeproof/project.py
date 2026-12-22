@@ -201,3 +201,35 @@ def analyze_project(files: dict[str, bytes]) -> AnalyzedProject:
         partly_parsed=partly_parsed,
         files=file_hashes(files),
     )
+
+
+def preview_snippet(language: str, source: str) -> dict:
+    """Tokenizes a single snippet for the live sandbox, even if shorter than MIN_TOKENS."""
+    import ast
+    from .analyzer import _tokens as py_tokens
+    from .fingerprints import sha256, winnow
+    from .languages import GRAMMARS, _Tokenizer as TsTokenizer
+    import tree_sitter
+
+    data = source.encode("utf-8", "replace")
+    if language == "python":
+        try:
+            tree = ast.parse(source)
+        except SyntaxError as error:
+            return {"error": f"SyntaxError at line {error.lineno}: {error.msg}"}
+        tokens = py_tokens(tree)
+    elif language in GRAMMARS:
+        tree = tree_sitter.Parser(GRAMMARS[language].language).parse(data)
+        tok = TsTokenizer()
+        tok.visit(tree.root_node)
+        tokens = tok.tokens
+    else:
+        return {"error": "Unsupported language."}
+
+    return {
+        "language": language,
+        "token_count": len(tokens),
+        "tokens_preview": " ".join(tokens[:24]),
+        "structural_hash": sha256(" ".join(tokens))[:16] if tokens else "",
+        "kgram_count": len(winnow(tokens)) if tokens else 0,
+    }

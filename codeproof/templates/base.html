@@ -87,6 +87,8 @@
         <nav>
           <a href="{{ url_for('web.explorer') }}">Explorer</a>
           <a href="{{ url_for('web.verify') }}">Verify</a>
+          <button type="button" class="wallet-pill" id="wallet-pill" title="Connect MetaMask wallet">Connect Wallet</button>
+          <button type="button" class="theme-toggle" id="theme-toggle" aria-label="Toggle light or dark theme" title="Toggle Daylight / Dark theme">☀</button>
           {% if user %}
             <span class="user-chip">{{ user.username }}</span>
             <form method="post" action="{{ url_for('web.logout') }}">

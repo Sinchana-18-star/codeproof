@@ -171,6 +171,39 @@ class Registry:
             return None
         return OnChainRecord(owner, registrant, timestamp, name)
 
+    def _fetch_registered_events(self, contract) -> list:
+        """Reads ProjectRegistered events, chunking the block range if the RPC node caps eth_getLogs."""
+        try:
+            return list(contract.events.ProjectRegistered().get_logs(from_block=self._start_block))
+        except Exception:
+            # Hosted free-tier RPCs (e.g. Alchemy Free 10-block or PublicNode 5k-block caps)
+            # reject wide getLogs spans; retry in descending chunks using public_rpc_url if set.
+            w3_logs = self.w3
+            log_contract = contract
+            if self.public_rpc_url and self.public_rpc_url != self.url:
+                w3_logs = Web3(Web3.HTTPProvider(self.public_rpc_url, request_kwargs={"timeout": 15}))
+                log_contract = w3_logs.eth.contract(address=contract.address, abi=contract.abi)
+
+            latest_block = w3_logs.eth.block_number
+            start = min(self._start_block, latest_block)
+            events: list = []
+            chunk = 5000
+            to_block = latest_block
+            while to_block >= start:
+                from_block = max(start, to_block - chunk + 1)
+                try:
+                    batch = log_contract.events.ProjectRegistered().get_logs(
+                        from_block=from_block, to_block=to_block
+                    )
+                    # Prepend so overall order stays chronological before sorting/deduping.
+                    events = list(batch) + events
+                    to_block = from_block - 1
+                except Exception:
+                    if chunk <= 10:
+                        raise
+                    chunk = max(10, chunk // 5)
+            return events
+
     def registrations(self, limit: int = 100) -> list[dict]:
         """Every registered project, newest first, read from the contract's event log.
 
@@ -180,7 +213,7 @@ class Registry:
         """
         contract = self.contract
         try:
-            events = contract.events.ProjectRegistered().get_logs(from_block=self._start_block)
+            events = self._fetch_registered_events(contract)
             latest: dict[bytes, object] = {}
             for event in events:
                 latest[bytes(event["args"]["digest"])] = event

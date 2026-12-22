@@ -19,7 +19,8 @@
 <button class="button ghost no-print" data-print>Download report (PDF)</button>
 </div>
 
-<section class="result tilt reveal {{ 'high' if effective_highest >= warning_level }}" data-tilt="5">
+{% set tier = 'high' if effective_highest >= warning_level else ('mid' if effective_highest >= 0.2 else 'low') %}
+<section class="result tilt reveal {{ tier }}" data-tilt="5">
   <div class="ring-gauge">
     <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="{{ (effective_highest * 100) | round | int }}"/></svg>
     <div class="ring-label"><strong data-count="{{ (effective_highest * 100) | round | int }}">{{ effective_highest | percent }}</strong></div>
@@ -30,6 +31,8 @@
       <p class="verdict danger"><b>Exact match on chain.</b> This code is already registered to <code>{{ existing.owner | short }}</code>.</p>
     {% elif effective_highest >= warning_level %}
       <p class="verdict warn"><b>Possible reuse.</b> Review the matches below.</p>
+    {% elif effective_highest >= 0.2 %}
+      <p class="verdict mid"><b>Some overlap detected.</b> Review the matches below.</p>
     {% elif not report.matches %}
       <p class="verdict good">No similar registered code was found.</p>
     {% endif %}
@@ -73,6 +76,9 @@
     <p class="row">
       <a class="button ghost" href="{{ url_for('web.certificate', digest=project.digest) }}">Ownership certificate</a>
       <a class="button ghost" href="{{ url_for('web.verify', digest=project.digest) }}">Public verification link</a>
+      {% if project.chain_id == 11155111 %}
+      <a class="button ghost" href="https://sepolia.etherscan.io/tx/{{ project.tx_hash }}" target="_blank" rel="noopener">View on Etherscan ↗</a>
+      {% endif %}
     </p>
     <details>
       <summary>Prove a single file</summary>
@@ -104,6 +110,11 @@
   {% else %}
     <h2>Register on blockchain</h2>
     <p class="muted">Two MetaMask confirmations. Permanent, and the project name becomes public.</p>
+    <div class="reg-stepper" id="reg-stepper" aria-label="Registration steps">
+      <div class="reg-step {{ 'done' if project.commit_tx else 'active' }}" data-step="1"><span>1</span>Seal Commit</div>
+      <div class="reg-step {{ 'done' if project.commit_tx else '' }}" data-step="2"><span>2</span>Confirm Block</div>
+      <div class="reg-step {{ 'active' if project.commit_tx else '' }}" data-step="3"><span>3</span>Reveal &amp; Mint</div>
+    </div>
     {% if project.commit_tx %}<p class="notice">Step 1 is done. Finish with the same wallet.</p>{% endif %}
     <button class="button" id="register"
       data-prepare="{{ url_for('web.prepare_registration', project_id=project.id) }}"
@@ -120,11 +131,11 @@
     <div><dt>Files</dt><dd>{{ project.file_count }}</dd></div>
     <div><dt>Functions compared</dt><dd>{{ report.section_count }}</dd></div>
     <div><dt>AI check</dt><dd>{{ "Ran" if report.ai_ran else "Did not run" }}</dd></div>
-    <div class="wide"><dt>Digest</dt><dd><code>{{ project.digest }}</code></dd></div>
+    <div class="wide"><dt>Digest</dt><dd class="copy-row"><code>{{ project.digest }}</code><button type="button" class="copy-btn" data-copy="{{ project.digest }}">Copy</button></dd></div>
     {% if project.tx_hash %}
-    <div class="wide"><dt>Owner wallet</dt><dd><code>{{ project.wallet }}</code></dd></div>
+    <div class="wide"><dt>Owner wallet</dt><dd class="copy-row"><code>{{ project.wallet }}</code><button type="button" class="copy-btn" data-copy="{{ project.wallet }}">Copy</button></dd></div>
     <div><dt>Block</dt><dd>{{ project.block_number }}</dd></div>
-    <div class="wide"><dt>Transaction</dt><dd><code>{{ project.tx_hash }}</code></dd></div>
+    <div class="wide"><dt>Transaction</dt><dd class="copy-row"><code>{{ project.tx_hash }}</code><button type="button" class="copy-btn" data-copy="{{ project.tx_hash }}">Copy</button></dd></div>
     {% endif %}
   </dl>
   {% if report.skipped_files %}

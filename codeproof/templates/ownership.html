@@ -2,17 +2,14 @@
 {% block title %}Ownership Transfer · CodeProof{% endblock %}
 {% block content %}
 <div class="report-head">
-  <div>
-    <h1><span class="grad-text">Ownership Transfer Network</span></h1>
-    <p class="muted">Track wallet-to-wallet transfers while preserving the original registrant and timestamp permanently on-chain.</p>
-  </div>
-  <span class="tag good">{{ transfers | length }} On-Chain Transfers</span>
+  <h1><span class="grad-text">Ownership Transfer</span></h1>
+  <span class="tag good">{{ transfers | length }} Transfers</span>
 </div>
 
 <section class="card reveal">
   <div class="match-head">
-    <h2>Interactive Wallet Transfer Stream</h2>
-    <span class="tag cyan">OwnershipTransferred Event</span>
+    <h2>Wallet Transfer Graph</h2>
+    <span class="tag cyan">OwnershipTransferred</span>
   </div>
   <div class="canvas-box">
     <canvas id="ownership-canvas"></canvas>
@@ -25,13 +22,13 @@
 
 <section class="card tilt reveal" data-tilt="3">
   <div class="match-head">
-    <h2>On-Chain Ownership &amp; Transfer History</h2>
-    <a class="small" href="{{ url_for('web.reports_view') }}">Transfer from a Project Report →</a>
+    <h2>Transfer History</h2>
+    <a class="small" href="{{ url_for('web.reports_view') }}">Transfer via Report →</a>
   </div>
   {% if rows %}
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Project</th><th>Original Registrant</th><th>Current Owner</th><th>Registered</th><th>Status</th></tr></thead>
+      <thead><tr><th>Project</th><th>Registrant</th><th>Current Owner</th><th>Registered</th><th>Status</th></tr></thead>
       <tbody>
       {% for row in rows %}
         <tr>
@@ -43,7 +40,7 @@
             {% if row.owner != row.registrant %}
               <span class="tag cyan">Transferred</span>
             {% else %}
-              <span class="tag good">Original Owner</span>
+              <span class="tag good">Original</span>
             {% endif %}
           </td>
         </tr>
@@ -52,7 +49,7 @@
     </table>
   </div>
   {% else %}
-  <p class="muted">No on-chain registrations found yet. Register a project via MetaMask from your report page to test live ownership transfers.</p>
+  <p class="muted small">No on-chain registrations yet.</p>
   {% endif %}
 </section>
 {% endblock %}

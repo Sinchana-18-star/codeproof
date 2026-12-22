@@ -2,12 +2,9 @@
 {% block title %}AI Model Comparison · CodeProof{% endblock %}
 {% block content %}
 <div class="report-head">
-  <div>
-    <h1><span class="grad-text">3D AI Model Comparison</span></h1>
-    <p class="muted">Benchmark performance across CodeBERT, GraphCodeBERT, and UniXcoder on rewritten vs. lookalike pairs.</p>
-  </div>
+  <h1><span class="grad-text">AI Model Comparison</span></h1>
   <span class="tag {{ 'good' if ai_enabled else '' }}">
-    {{ 'AI Signal Active' if ai_enabled else 'AI Disabled on Free Hosting' }}
+    {{ 'AI Active' if ai_enabled else 'AI Off (Free Tier)' }}
   </span>
 </div>
 
@@ -18,10 +15,7 @@
         <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="96"/></svg>
         <div class="ring-label">96%</div>
       </div>
-      <div>
-        <h3>UniXcoder (CLS)</h3>
-        <p class="muted small">Ranks a rewrite above a wrong pair · 2 of 15 lookalikes flagged.</p>
-      </div>
+      <div><h3>UniXcoder</h3><span class="tag good">2/15 Lookalikes</span></div>
     </div>
   </div>
 
@@ -31,10 +25,7 @@
         <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="91"/></svg>
         <div class="ring-label">91%</div>
       </div>
-      <div>
-        <h3>GraphCodeBERT (CLS)</h3>
-        <p class="muted small">Data-flow aware ranking · 3 of 15 lookalikes flagged.</p>
-      </div>
+      <div><h3>GraphCodeBERT</h3><span class="tag cyan">3/15 Lookalikes</span></div>
     </div>
   </div>
 
@@ -44,36 +35,31 @@
         <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="60"/></svg>
         <div class="ring-label">60%</div>
       </div>
-      <div>
-        <h3>CodeBERT (Mean)</h3>
-        <p class="muted small">Baseline cosine threshold 0.997 · 2 of 15 lookalikes flagged.</p>
-      </div>
+      <div><h3>CodeBERT</h3><span class="tag">2/15 Lookalikes</span></div>
     </div>
   </div>
 </section>
 
 <section class="card tilt reveal" data-tilt="3">
   <div class="match-head">
-    <h2>3D Extruded Rewrite Ranking Performance</h2>
-    <span class="tag cyan">0.1% Unrelated False-Positive Calibration</span>
+    <h2>3D Rewrite Ranking</h2>
+    <span class="tag cyan">0.1% FPR</span>
   </div>
   <div class="bars-3d">
-    <div class="bar-col"><div class="bar-3d b60"></div><span class="bar-val">60%</span><span class="bar-lbl">CodeBERT (Mean)</span></div>
-    <div class="bar-col"><div class="bar-3d b91"></div><span class="bar-val">91%</span><span class="bar-lbl">GraphCodeBERT (CLS)</span></div>
-    <div class="bar-col"><div class="bar-3d b96"></div><span class="bar-val">96%</span><span class="bar-lbl">UniXcoder (CLS)</span></div>
+    <div class="bar-col"><div class="bar-3d b60"></div><span class="bar-val">60%</span><span class="bar-lbl">CodeBERT</span></div>
+    <div class="bar-col"><div class="bar-3d b91"></div><span class="bar-val">91%</span><span class="bar-lbl">GraphCodeBERT</span></div>
+    <div class="bar-col"><div class="bar-3d b96"></div><span class="bar-val">96%</span><span class="bar-lbl">UniXcoder</span></div>
   </div>
 </section>
 
 <section class="card reveal">
-  <h2>Evaluation Benchmark Summary</h2>
-  <p class="muted small">Measured on 40 rewrite pairs, 15 lookalike pairs, and ~20,000 unrelated pairs (threshold calibrated at 0.1% unrelated FPR).</p>
   <div class="table-wrap">
     <table>
-      <thead><tr><th>Model</th><th>Rewrite Rank Accuracy</th><th>Rewrites Caught (Strict)</th><th>Lookalikes Flagged</th></tr></thead>
+      <thead><tr><th>Model</th><th>Rank Accuracy</th><th>Catch Rate</th><th>Lookalikes Flagged</th></tr></thead>
       <tbody>
         <tr><td><b>UniXcoder (CLS)</b></td><td>96%</td><td>5%</td><td>2 of 15</td></tr>
         <tr><td><b>GraphCodeBERT (CLS)</b></td><td>91%</td><td>5%</td><td>3 of 15</td></tr>
-        <tr><td><b>CodeBERT (Mean, in use)</b></td><td>60%</td><td>5%</td><td>2 of 15</td></tr>
+        <tr><td><b>CodeBERT (Mean)</b></td><td>60%</td><td>5%</td><td>2 of 15</td></tr>
       </tbody>
     </table>
   </div>

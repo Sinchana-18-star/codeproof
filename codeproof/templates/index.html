@@ -3,13 +3,13 @@
 {% if not user %}
 <section class="hero-grid">
   <div class="reveal">
-    <p class="eyebrow-pill">Code originality · Blockchain proof</p>
+    <p class="eyebrow-pill">AI · Blockchain Code Proof</p>
     <h1 class="hero-title"><span class="grad-text">Prove who wrote the code first.</span></h1>
-    <p class="hero-sub">Find copied code, then record your project on the blockchain with your own wallet. AST fingerprinting, Merkle proofs, and front-running-proof Sepolia commits.</p>
+    <p class="hero-sub">AST fingerprinting + front-running-proof Sepolia registration.</p>
     <div class="row">
       <a class="button glow-btn" href="{{ url_for('web.signup') }}">Get started</a>
       <a class="button ghost" href="{{ url_for('web.verify') }}">Verify a project</a>
-      <a class="button ghost" href="{{ url_for('web.analysis') }}">Open workspace</a>
+      <a class="button ghost" href="{{ url_for('web.analysis') }}">Workspace</a>
     </div>
   </div>
 
@@ -19,10 +19,10 @@
       <strong>CP</strong>
       <span>Verified</span>
     </div>
-    <span class="holo-float tl">● Merkle Root Sealed</span>
-    <span class="holo-float tr">AST · 5 Languages</span>
-    <span class="holo-float bl">Commit-Reveal Active</span>
-    <span class="holo-float br">0.002% False Match</span>
+    <span class="holo-float tl">● Merkle Sealed</span>
+    <span class="holo-float tr">5 Languages</span>
+    <span class="holo-float bl">Commit-Reveal</span>
+    <span class="holo-float br">Sepolia Live</span>
   </div>
 </section>
 
@@ -32,53 +32,47 @@
   <div class="card feature tilt reveal">
     <div class="icon">1</div>
     <h2>Detect</h2>
-    <p>Finds copied, renamed and partly edited functions in five languages.</p>
-    <div class="hover-extra">Python AST · Java, JS, C, C++ Tree-sitter →</div>
+    <p>Python, Java, JS, C &amp; C++.</p>
   </div>
   <div class="card feature tilt reveal">
     <div class="icon">2</div>
     <h2>Register</h2>
-    <p>Seals your project on Ethereum with your own wallet, safe from front-running.</p>
-    <div class="hover-extra">keccak256(digest, wallet, salt) →</div>
+    <p>MetaMask Commit-Reveal on Sepolia.</p>
   </div>
   <div class="card feature tilt reveal">
     <div class="icon">3</div>
     <h2>Verify</h2>
-    <p>Anyone can check the owner and date, or prove a single file, in seconds.</p>
-    <div class="hover-extra">Public Explorer &amp; QR Certificates →</div>
+    <p>QR Certificates &amp; Merkle Proofs.</p>
   </div>
 </section>
 
 <section class="grid-2 reveal">
   <div class="card tilt" data-tilt="4">
     <div class="match-head">
-      <h2>3D AI Similarity Benchmark</h2>
-      <span class="tag cyan">UniXcoder 96%</span>
+      <h2>AI Rewrite Ranking</h2>
+      <a class="tag cyan" href="{{ url_for('web.models_view') }}">Details →</a>
     </div>
-    <p class="muted small">Ranking accuracy across rewritten vs. unrelated code pairs.</p>
     <div class="bars-3d">
       <div class="bar-col"><div class="bar-3d b60"></div><span class="bar-val">60%</span><span class="bar-lbl">CodeBERT</span></div>
       <div class="bar-col"><div class="bar-3d b91"></div><span class="bar-val">91%</span><span class="bar-lbl">GraphCodeBERT</span></div>
       <div class="bar-col"><div class="bar-3d b96"></div><span class="bar-val">96%</span><span class="bar-lbl">UniXcoder</span></div>
     </div>
-    <p class="small"><a href="{{ url_for('web.models_view') }}">Open full AI Model Comparison →</a></p>
   </div>
 
   <div class="card tilt" data-tilt="4">
     <div class="match-head">
-      <h2>Cryptographic Verification Gauges</h2>
+      <h2>Detection Accuracy</h2>
       <span class="tag good">Zero Source Stored</span>
     </div>
-    <p class="muted small">Real-time detection accuracy &amp; tamper-proof Merkle verification.</p>
     <div class="row">
       <div class="ring-gauge">
         <svg viewBox="0 0 112 112"><circle class="ring-bg" cx="56" cy="56" r="46"/><circle class="ring-val" cx="56" cy="56" r="46" data-pct="100"/></svg>
         <div class="ring-label">100%</div>
       </div>
-      <div>
-        <strong>Renamed &amp; Identical Detection</strong>
-        <p class="muted small">100% detection on Python, Java &amp; JS sample rewrites with zero cross-language false positives.</p>
-        <a class="small" href="{{ url_for('web.commit_reveal_view') }}">Inspect Commit-Reveal Timeline →</a>
+      <div class="row">
+        <span class="tag good">Exact Match</span>
+        <span class="tag cyan">Renamed AST</span>
+        <span class="tag">Winnowing k=10</span>
       </div>
     </div>
   </div>
@@ -89,18 +83,17 @@
 <section class="card tilt reveal" data-tilt="3">
   <div class="match-head">
     <h1>Check a project</h1>
-    <span class="tag cyan">5 Languages · AST + Winnowing</span>
+    <span class="tag cyan">5 Languages</span>
   </div>
   <form method="post" action="{{ url_for('web.check') }}" enctype="multipart/form-data" class="stack" data-busy="Checking…">
     <input type="hidden" name="csrf" value="{{ csrf_token() }}">
     <label>Project name
       <input name="name" maxlength="100" placeholder="my-project">
-      <span class="hint">Optional for a ZIP or GitHub link: their name is used.</span>
     </label>
     <div class="dropzone" id="dropzone">
-      <label>Code files or a ZIP (drag &amp; drop or browse)
+      <label>Code files or a ZIP
         <input id="workspace-files" type="file" name="files" multiple accept=".py,.java,.js,.mjs,.cjs,.jsx,.c,.h,.cpp,.cc,.cxx,.hpp,.hh,.zip">
-        <span class="hint" id="drop-status">Python, Java, JavaScript, C or C++ · Max 50 MB</span>
+        <span class="hint" id="drop-status">Drag &amp; drop or browse · Max 50 MB</span>
       </label>
     </div>
     <label>Or a public GitHub repository
@@ -114,7 +107,7 @@
 <section class="card tilt reveal" data-tilt="3">
   <div class="match-head">
     <h2>Your projects</h2>
-    <a class="small" href="{{ url_for('web.reports_view') }}">View all reports →</a>
+    <a class="small" href="{{ url_for('web.reports_view') }}">All reports →</a>
   </div>
   <div class="table-wrap">
     <table>

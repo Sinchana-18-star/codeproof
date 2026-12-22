@@ -88,19 +88,32 @@
   const register = document.getElementById("register");
   if (register) {
     const status = document.getElementById("register-status");
+    const stepper = document.getElementById("reg-stepper");
+    const setStep = (activeStep) => {
+      if (!stepper) return;
+      stepper.querySelectorAll(".reg-step").forEach((el) => {
+        const n = Number(el.dataset.step);
+        el.classList.toggle("done", n < activeStep);
+        el.classList.toggle("active", n === activeStep);
+      });
+    };
     walletButton(register, status, async (from) => {
       const prepared = await post(register.dataset.prepare, { wallet: from });
       if (prepared.stage === "commit") {
+        setStep(1);
         status.textContent = "Step 1 of 2: confirm the sealed commitment in MetaMask…";
         const commitTx = await send(from, prepared);
+        setStep(2);
         status.textContent = "Step 1 of 2: waiting for the blockchain…";
         await post(register.dataset.commit, { tx_hash: commitTx });
       }
+      setStep(3);
       const reveal = await post(register.dataset.reveal, { wallet: from });
       status.textContent = "Step 2 of 2: confirm the registration in MetaMask…";
       const revealTx = await send(from, reveal);
       status.textContent = "Step 2 of 2: waiting for the blockchain…";
       await post(register.dataset.confirm, { tx_hash: revealTx });
+      setStep(4);
     });
   }
 
