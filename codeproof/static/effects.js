@@ -543,4 +543,24 @@
       });
     });
   });
+
+  // 13. Live fillable fields on Certificate template
+  const recInput = document.getElementById("cert-input-recipient");
+  const orgInput = document.getElementById("cert-input-org");
+  const recOut = document.getElementById("cert-out-recipient");
+  const orgOut = document.getElementById("cert-out-org");
+  const orgWrap = document.getElementById("cert-out-org-wrap");
+  if (recInput && recOut) {
+    const fallbackRec = recOut.textContent;
+    recInput.addEventListener("input", () => {
+      recOut.textContent = recInput.value.trim() || fallbackRec;
+    });
+  }
+  if (orgInput && orgOut && orgWrap) {
+    orgInput.addEventListener("input", () => {
+      const v = orgInput.value.trim();
+      orgOut.textContent = v;
+      orgWrap.hidden = !v;
+    });
+  }
 })();

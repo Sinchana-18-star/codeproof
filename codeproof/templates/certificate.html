@@ -11,6 +11,15 @@
   <a class="button ghost" href="{{ url_for('web.explorer') }}">Explorer</a>
 </div>
 
+<div class="cert-customizer no-print">
+  <label>Issued To (Optional)
+    <input id="cert-input-recipient" type="text" maxlength="80" placeholder="Developer or Team Name">
+  </label>
+  <label>Organization / Institution (Optional)
+    <input id="cert-input-org" type="text" maxlength="80" placeholder="Company or College">
+  </label>
+</div>
+
 <article class="certificate">
   <header class="cert-header">
     <div class="cert-title-wrap">
@@ -18,7 +27,7 @@
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
       </div>
       <div>
-        <p class="eyebrow">CodeProof · Certificate of Blockchain Registration</p>
+        <p class="eyebrow">CodeProof · Formal Certificate of Registration</p>
         <h1>{{ record.project_name }}</h1>
       </div>
     </div>
@@ -28,7 +37,7 @@
   </header>
 
   <p class="cert-statement">
-    This certifies that the cryptographic Merkle root digest of the software project named above was permanently committed and registered on the <strong>CodeProofRegistry</strong> smart contract.
+    This is to certify that <strong id="cert-out-recipient">{{ record.owner | short }}</strong><span id="cert-out-org-wrap" hidden> (<span id="cert-out-org"></span>)</span> holds the verified cryptographic authorship record for the software project above, permanently committed and registered on the <strong>CodeProofRegistry</strong> smart contract.
   </p>
 
   <div class="certificate-body">
@@ -51,8 +60,8 @@
   </div>
 
   <footer class="cert-footer">
-    <div>
-      <strong>CodeProofRegistry Smart Contract</strong>
+    <div class="cert-sig">
+      <div class="cert-sig-line">CodeProofRegistry Smart Contract</div>
       <span class="muted small">Cryptographic timestamp &amp; wallet attestation</span>
     </div>
     <div class="cert-verify-url">
