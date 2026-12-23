@@ -263,13 +263,26 @@ class Registry:
         return event_cls.process_log(raw)
 
     @staticmethod
+    def _parse_int(value) -> int:
+        raw = str(value or "0").strip()
+        if raw in ("", "0x", "0X"):
+            return 0
+        return int(raw, 16) if raw.lower().startswith("0x") else int(raw)
+
+    @staticmethod
     def _get_json(url: str, *, params: dict | None, headers: dict) -> dict:
         last_err: Exception | None = None
         for attempt in range(2):
             try:
-                resp = requests.get(url, params=params, headers=headers, timeout=15)
+                resp = requests.get(url, params=params, headers=headers, timeout=8)
                 resp.raise_for_status()
                 return resp.json()
+            except requests.HTTPError as err:
+                last_err = err
+                status = err.response.status_code if err.response is not None else 0
+                if status not in (429, 500, 502, 503, 504) or attempt == 1:
+                    raise
+                time.sleep(0.4)
             except Exception as err:
                 last_err = err
                 if attempt == 0:
@@ -277,13 +290,61 @@ class Registry:
         assert last_err is not None
         raise last_err
 
+    def _etherscan_logs(
+        self, base_url: str, contract, from_block: int, to_block: int, topic0: str, headers: dict
+    ) -> list:
+        """Queries any Etherscan-compatible logs endpoint (Routescan, Blockscout v1)."""
+        payload = self._get_json(
+            base_url,
+            params={
+                "module": "logs",
+                "action": "getLogs",
+                "fromBlock": from_block,
+                "toBlock": to_block,
+                "address": contract.address,
+                "topic0": topic0,
+            },
+            headers=headers,
+        )
+        items = payload.get("result")
+        message = str(payload.get("message", ""))
+        if payload.get("status") != "1":
+            if isinstance(items, list) and not items and "no " in message.lower():
+                return []
+            raise RuntimeError(message or f"Explorer log API error from {urlparse(base_url).hostname}")
+        event_cls = contract.events.ProjectRegistered()
+        decoded = []
+        for item in items or []:
+            decoded.append(self._decode_raw_log(
+                event_cls,
+                contract,
+                blk=self._parse_int(item.get("blockNumber")),
+                topics=[t for t in (item.get("topics") or []) if t],
+                data=item.get("data") or "0x",
+                tx_hex=item.get("transactionHash") or "",
+                log_index=self._parse_int(item.get("logIndex")),
+            ))
+        return decoded
+
     def _blockscout_sepolia_logs(self, contract, from_block: int, to_block: int) -> list:
-        """Fetches ProjectRegistered logs via Blockscout Sepolia REST APIs (no block-span cap)."""
+        """Fetches ProjectRegistered logs via public Sepolia explorer APIs (Routescan + Blockscout)."""
         topic0 = Web3.keccak(text="ProjectRegistered(bytes32,address,uint64,string)").to_0x_hex().lower()
         event_cls = contract.events.ProjectRegistered()
-        headers = {"User-Agent": "Mozilla/5.0", "Accept": "application/json"}
+        headers = {
+            "User-Agent": "CodeProof/1.0 (+https://codeproof-t4uh.onrender.com)",
+            "Accept": "application/json",
+        }
 
-        # Try Blockscout v2 first.
+        # 1. Try Routescan's Etherscan-compatible Sepolia API (no Cloudflare WAF block).
+        try:
+            return self._etherscan_logs(
+                "https://api.routescan.io/v2/network/testnet/evm/11155111/etherscan/api",
+                contract, from_block, to_block, topic0, headers,
+            )
+        except Exception as rs_err:
+            print(f"[CodeProof] Routescan log fetch failed: {type(rs_err).__name__}: {rs_err}", flush=True)
+
+        # 2. Try Blockscout v2.
         try:
             decoded = []
             base_url = f"https://eth-sepolia.blockscout.com/api/v2/addresses/{contract.address}/logs"
@@ -315,46 +376,30 @@ class Registry:
         except Exception as v2_err:
             print(f"[CodeProof] Blockscout v2 failed: {type(v2_err).__name__}: {v2_err}", flush=True)
 
-        # Fallback: Blockscout v1 Etherscan-compatible logs endpoint.
-        payload = self._get_json(
+        # 3. Fallback: Blockscout v1 Etherscan-compatible logs endpoint.
+        return self._etherscan_logs(
             "https://eth-sepolia.blockscout.com/api",
-            params={
-                "module": "logs", "action": "getLogs",
-                "fromBlock": from_block, "toBlock": to_block,
-                "address": contract.address, "topic0": topic0,
-            },
-            headers=headers,
+            contract, from_block, to_block, topic0, headers,
         )
-        if payload.get("status") != "1" and payload.get("message") != "No records found":
-            raise RuntimeError(payload.get("message", "Blockscout v1 error"))
-        decoded = []
-        for item in payload.get("result") or []:
-            blk_raw = str(item.get("blockNumber", "0"))
-            idx_raw = str(item.get("logIndex", "0"))
-            decoded.append(self._decode_raw_log(
-                event_cls, contract,
-                blk=int(blk_raw, 16) if blk_raw.startswith("0x") else int(blk_raw or 0),
-                topics=[t for t in (item.get("topics") or []) if t],
-                data=item.get("data") or "0x",
-                tx_hex=item.get("transactionHash") or "",
-                log_index=int(idx_raw, 16) if idx_raw.startswith("0x") else int(idx_raw or 0),
-            ))
-        return decoded
 
     def _chunked_rpc_logs(self, contract, start: int, latest_block: int) -> list:
-        """Fallback chunked eth_getLogs across configured RPCs when Blockscout is unavailable."""
+        """Fallback chunked eth_getLogs across configured RPCs when explorer APIs are unavailable."""
         candidates = self._read_rpcs()
 
         last_err: Exception | None = None
+        best_partial: list = []
         for rpc in candidates:
+            events: list = []
             try:
                 w3_logs = self._w3_for(rpc)
                 log_contract = self._contract_for(w3_logs, contract)
                 chunk_sizes = (5000, 1000, 200, 10)
                 idx = 0
-                events: list = []
                 to_block = latest_block
+                deadline = time.monotonic() + 12.0
                 while to_block >= start:
+                    if time.monotonic() > deadline:
+                        raise TimeoutError("Chunked log scan time budget exceeded")
                     chunk = chunk_sizes[idx]
                     from_block = max(start, to_block - chunk + 1)
                     try:
@@ -366,15 +411,24 @@ class Registry:
                         if to_block >= start:
                             time.sleep(0.05)
                     except Exception as err:
-                        if "429" in str(err) or "timeout" in str(err).lower() or idx + 1 >= len(chunk_sizes):
+                        err_lower = str(err).lower()
+                        if "pruned" in err_lower or "history" in err_lower:
+                            if len(events) > len(best_partial):
+                                best_partial = events
+                            raise
+                        if "429" in err_lower or "timeout" in err_lower or idx + 1 >= len(chunk_sizes):
                             raise
                         idx += 1
                 self._preferred_read_rpc = rpc
                 return events
             except Exception as err:
+                if len(events) > len(best_partial):
+                    best_partial = events
                 last_err = err
                 host = urlparse(rpc).hostname or rpc
                 print(f"[CodeProof] Chunked log fetch failed on {host}: {type(err).__name__}: {err}", flush=True)
+        if best_partial:
+            return best_partial
         if last_err:
             raise last_err
         return []
