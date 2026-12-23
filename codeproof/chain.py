@@ -27,6 +27,7 @@ SEPOLIA_FALLBACK_RPCS = (
     "https://sepolia.drpc.org",
     "https://1rpc.io/sepolia",
     "https://ethereum-sepolia-rpc.publicnode.com",
+    "https://rpc.sepolia.org",
 )
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -88,6 +89,10 @@ class Registry:
         self.w3 = Web3(Web3.HTTPProvider(self.url, request_kwargs={"timeout": 10}))
         self._deployment = deployment or deployment_path()
         self._contract = None
+        self._contract_info: tuple[str, list] | None = None
+        self._deployment_chain_id: int | None = None
+        self._preferred_read_rpc: str = self.url
+        self._w3_pool: dict[str, Web3] = {self.url: self.w3}
         self._start_block = 0
         self._events_cache: list = []
         self._events_through: int | None = None
@@ -100,6 +105,58 @@ class Registry:
     def _unreachable(self) -> ChainError:
         hint = " Is Ganache running?" if _is_local(self.url) else ""
         return ChainError(f"Can't reach the blockchain at {self.display_url}.{hint}")
+
+    def _is_sepolia(self, info: dict | None = None) -> bool:
+        if _is_local(self.url):
+            return False
+        if (info or {}).get("chainId") == 11155111 or self._deployment_chain_id == 11155111:
+            return True
+        hints = f"{self.url} {self.public_rpc_url} {self.chain_name}".lower()
+        return "sepolia" in hints
+
+    def _read_rpcs(self, info: dict | None = None) -> list[str]:
+        candidates = [self._preferred_read_rpc, self.url]
+        if self._is_sepolia(info):
+            if self.public_rpc_url:
+                candidates.append(self.public_rpc_url)
+            candidates.extend(SEPOLIA_FALLBACK_RPCS)
+        seen: list[str] = []
+        for rpc in candidates:
+            if rpc and rpc not in seen:
+                seen.append(rpc)
+        return seen
+
+    def _w3_for(self, rpc: str) -> Web3:
+        if rpc == self.url:
+            return self.w3
+        if rpc not in self._w3_pool:
+            self._w3_pool[rpc] = Web3(Web3.HTTPProvider(rpc, request_kwargs={"timeout": 8}))
+        return self._w3_pool[rpc]
+
+    def _contract_for(self, w3: Web3, contract=None):
+        if w3 is self.w3 and contract is not None:
+            return contract
+        if self._contract_info is not None:
+            address, abi = self._contract_info
+            return w3.eth.contract(address=address, abi=abi)
+        return contract or self.contract
+
+    def _call_read(self, fn, info: dict | None = None):
+        """Runs a read-only RPC call, failing over across public Sepolia RPCs when on Sepolia."""
+        last_err: Exception | None = None
+        for rpc in self._read_rpcs(info):
+            try:
+                result = fn(self._w3_for(rpc))
+                self._preferred_read_rpc = rpc
+                return result
+            except ChainError:
+                raise
+            except Exception as err:
+                last_err = err
+                host = urlparse(rpc).hostname or rpc
+                print(f"[CodeProof] RPC read failed on {host}: {type(err).__name__}: {err}", flush=True)
+        assert last_err is not None
+        raise last_err
 
     @property
     def contract(self):
@@ -115,9 +172,11 @@ class Registry:
             raise ChainError(
                 "An older version of the contract is deployed. Run: python -m codeproof.deploy"
             )
+        self._deployment_chain_id = info.get("chainId")
         try:
             address = Web3.to_checksum_address(info["address"])
-            if not self.w3.eth.get_code(address):
+            code = self._call_read(lambda w3: w3.eth.get_code(address), info=info)
+            if not code:
                 raise ChainError(
                     "The contract isn't on this chain, so the chain was probably reset. "
                     "Run: python -m codeproof.deploy"
@@ -126,6 +185,7 @@ class Registry:
             raise
         except Exception as error:
             raise self._unreachable() from error
+        self._contract_info = (address, info["abi"])
         self._contract = self.w3.eth.contract(address=address, abi=info["abi"])
         # Searching the event log from the deployment block, not block 0, keeps the
         # explorer fast and within hosted nodes' search limits.
@@ -136,7 +196,7 @@ class Registry:
         """What the browser needs to ask MetaMask to send a call to the contract."""
         contract = self.contract
         try:
-            chain_id = self.w3.eth.chain_id
+            chain_id = self._call_read(lambda w3: w3.eth.chain_id)
         except Exception as error:
             raise self._unreachable() from error
         return {
@@ -176,8 +236,11 @@ class Registry:
 
     def get_record(self, digest: str) -> OnChainRecord | None:
         contract = self.contract
+        wanted = digest_bytes(digest)
         try:
-            owner, registrant, timestamp, name = contract.functions.getRecord(digest_bytes(digest)).call()
+            owner, registrant, timestamp, name = self._call_read(
+                lambda w3: self._contract_for(w3, contract).functions.getRecord(wanted).call()
+            )
         except Exception as error:
             print(f"[CodeProof] get_record() failed: {type(error).__name__}: {error}", flush=True)
             raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
@@ -199,6 +262,21 @@ class Registry:
         }
         return event_cls.process_log(raw)
 
+    @staticmethod
+    def _get_json(url: str, *, params: dict | None, headers: dict) -> dict:
+        last_err: Exception | None = None
+        for attempt in range(2):
+            try:
+                resp = requests.get(url, params=params, headers=headers, timeout=15)
+                resp.raise_for_status()
+                return resp.json()
+            except Exception as err:
+                last_err = err
+                if attempt == 0:
+                    time.sleep(0.4)
+        assert last_err is not None
+        raise last_err
+
     def _blockscout_sepolia_logs(self, contract, from_block: int, to_block: int) -> list:
         """Fetches ProjectRegistered logs via Blockscout Sepolia REST APIs (no block-span cap)."""
         topic0 = Web3.keccak(text="ProjectRegistered(bytes32,address,uint64,string)").to_0x_hex().lower()
@@ -211,9 +289,7 @@ class Registry:
             base_url = f"https://eth-sepolia.blockscout.com/api/v2/addresses/{contract.address}/logs"
             params: dict | None = None
             for _ in range(10):
-                resp = requests.get(base_url, params=params, headers=headers, timeout=15)
-                resp.raise_for_status()
-                payload = resp.json()
+                payload = self._get_json(base_url, params=params, headers=headers)
                 items = payload.get("items") or []
                 reached_older = False
                 for item in items:
@@ -240,7 +316,7 @@ class Registry:
             print(f"[CodeProof] Blockscout v2 failed: {type(v2_err).__name__}: {v2_err}", flush=True)
 
         # Fallback: Blockscout v1 Etherscan-compatible logs endpoint.
-        resp = requests.get(
+        payload = self._get_json(
             "https://eth-sepolia.blockscout.com/api",
             params={
                 "module": "logs", "action": "getLogs",
@@ -248,10 +324,7 @@ class Registry:
                 "address": contract.address, "topic0": topic0,
             },
             headers=headers,
-            timeout=15,
         )
-        resp.raise_for_status()
-        payload = resp.json()
         if payload.get("status") != "1" and payload.get("message") != "No records found":
             raise RuntimeError(payload.get("message", "Blockscout v1 error"))
         decoded = []
@@ -269,17 +342,14 @@ class Registry:
         return decoded
 
     def _chunked_rpc_logs(self, contract, start: int, latest_block: int) -> list:
-        """Fallback chunked eth_getLogs across public Sepolia RPCs when Blockscout is unavailable."""
-        candidates = []
-        for candidate in (self.public_rpc_url, *SEPOLIA_FALLBACK_RPCS, self.url):
-            if candidate and candidate not in candidates:
-                candidates.append(candidate)
+        """Fallback chunked eth_getLogs across configured RPCs when Blockscout is unavailable."""
+        candidates = self._read_rpcs()
 
         last_err: Exception | None = None
         for rpc in candidates:
             try:
-                w3_logs = self.w3 if rpc == self.url else Web3(Web3.HTTPProvider(rpc, request_kwargs={"timeout": 15}))
-                log_contract = contract if rpc == self.url else w3_logs.eth.contract(address=contract.address, abi=contract.abi)
+                w3_logs = self._w3_for(rpc)
+                log_contract = self._contract_for(w3_logs, contract)
                 chunk_sizes = (5000, 1000, 200, 10)
                 idx = 0
                 events: list = []
@@ -299,6 +369,7 @@ class Registry:
                         if "429" in str(err) or "timeout" in str(err).lower() or idx + 1 >= len(chunk_sizes):
                             raise
                         idx += 1
+                self._preferred_read_rpc = rpc
                 return events
             except Exception as err:
                 last_err = err
@@ -310,21 +381,25 @@ class Registry:
 
     def _fetch_registered_events(self, contract) -> list:
         """Reads ProjectRegistered events with incremental caching, Blockscout, and RPC chunking."""
-        latest_block = self.w3.eth.block_number
+        latest_block = self._call_read(lambda w3: w3.eth.block_number)
         start = self._start_block if self._events_through is None else self._events_through + 1
         if start > latest_block:
             return self._events_cache
 
         new_events: list = []
         try:
+            active_w3 = self._w3_for(self._preferred_read_rpc)
             new_events = list(
-                contract.events.ProjectRegistered().get_logs(from_block=start, to_block=latest_block)
+                self._contract_for(active_w3, contract)
+                .events.ProjectRegistered()
+                .get_logs(from_block=start, to_block=latest_block)
             )
         except Exception as direct_err:
             print(f"[CodeProof] Direct get_logs failed ({start}..{latest_block}): {direct_err}", flush=True)
             fetched = False
             try:
-                if self.w3.eth.chain_id == 11155111:
+                is_sepolia = self._is_sepolia() or self._call_read(lambda w3: w3.eth.chain_id) == 11155111
+                if is_sepolia:
                     new_events = self._blockscout_sepolia_logs(contract, start, latest_block)
                     fetched = True
             except Exception as bs_err:
@@ -333,7 +408,7 @@ class Registry:
             if not fetched:
                 new_events = self._chunked_rpc_logs(contract, start, latest_block)
 
-        self._events_cache.extend(new_events)
+        self._events_cache = self._events_cache + new_events
         self._events_through = latest_block
         return self._events_cache
 
@@ -373,16 +448,28 @@ class Registry:
             print(f"[CodeProof] registrations() failed: {type(error).__name__}: {error}", flush=True)
             raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
 
+    def _wait_receipt(self, tx_hash: str) -> dict:
+        try:
+            return self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
+        except (TimeExhausted, TransactionNotFound, ValueError):
+            raise
+        except (Web3Exception, OSError, requests.RequestException):
+            if not self._is_sepolia():
+                raise
+            return self._call_read(
+                lambda w3: w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
+            )
+
     def _events(self, tx_hash: str, event_name: str) -> tuple[dict, list]:
         """The successful receipt of a transaction to our contract, and its events."""
         contract = self.contract
         try:
-            receipt = self.w3.eth.wait_for_transaction_receipt(tx_hash, timeout=60)
+            receipt = self._wait_receipt(tx_hash)
         except TimeExhausted as error:
             raise ChainError("The transaction hasn't been mined yet. Try again shortly.") from error
         except (TransactionNotFound, ValueError) as error:
             raise RegistrationError("That transaction was not found.") from error
-        except Web3Exception as error:
+        except (Web3Exception, requests.RequestException) as error:
             raise ChainError(f"Can't read from the blockchain at {self.display_url}.") from error
         except OSError as error:
             raise self._unreachable() from error
@@ -424,9 +511,9 @@ class Registry:
                     "owner": event["args"]["owner"],
                     "timestamp": event["args"]["committedAt"],
                     "project_name": event["args"]["projectName"],
-                    "tx_hash": receipt["transactionHash"].to_0x_hex(),
+                    "tx_hash": Web3.to_hex(receipt["transactionHash"]),
                     "block_number": receipt["blockNumber"],
-                    "chain_id": self.w3.eth.chain_id,
+                    "chain_id": self._call_read(lambda w3: w3.eth.chain_id),
                 }
         raise RegistrationError("That transaction did not register this project.")
 
